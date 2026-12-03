@@ -4,6 +4,8 @@ One line per change. Background, measurements and ticket references: release not
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-03
+
 **Upgrade:** commands from the upstream now reach zigbee2mqtt through the proxy, switched on by default. Without configuration the upstream may set the controls (`state`, `brightness`, `color_temp`, `color`, `position`, `state_<channel>`) of every device (a route: of its own devices); `control.enabled: false` turns this off. `mqtt.downstream_config` is ignored (it never worked) and `…/set`, `…/get` and `bridge/request/…` are no longer forwarded upstream. If zigbee2mqtt is attached to another broker (e.g. Mosquitto next to Home Assistant), set `control.broker`.
 
 ### Added
@@ -16,10 +18,13 @@ One line per change. Background, measurements and ticket references: release not
 - `control.subscribe` / `routes[].control_subscribe` (default `cmd/zb/#`): no customer number needed on the proxy.
 - `/api/v1/control` and a "Remote control" card in the Filters tab: scope per upstream, results since start, last 200 commands.
 - `commands_skipped_total` counts commands that were not forwarded upstream.
+- Devices table: offline devices are collapsed into one row at the end and can be expanded; the choice is remembered in the browser.
 
 ### Changed
 - Public docs no longer describe one specific backend: the new page [Advanced use](docs/backend_en.md) documents heartbeat, remote control and return path as general interfaces, with a flow diagram. `docs/mlc-sensor-monitor*.md` and `docs/mlc-sensor-ingest-api.md` were removed.
 - A subscription the broker rejects is logged with its reason code (e.g. `0x87` not authorized).
+- Dark mode: gradient background instead of a flat surface; cards and header slightly translucent.
+- `task install-service` (package installation) stops if the package is not installed instead of replacing a working unit; for running from the repository use `task install-service:local`.
 
 ### Removed
 - `mqtt.downstream_config` (cloud → local relay); replaced by the return path above.

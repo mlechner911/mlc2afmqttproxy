@@ -94,6 +94,11 @@ tasks:
 
   install-service:
     desc: "Installiert den Systemd Service für die PAKET-Installation (/usr/bin + /etc/mlc-edge-proxy, User mlc-edge-proxy). Für den Betrieb AUS DEM REPO: install-service:local"
+    # Ohne Paket startet die Unit nicht (status=217/USER) und ersetzt dabei eine laufende Unit aus
+    # dem Repo — deshalb vorher prüfen, ob das Paket da ist.
+    preconditions:
+      - sh: id -u mlc-edge-proxy >/dev/null 2>&1 && test -x /usr/bin/mlc-edge-proxy && test -f /etc/mlc-edge-proxy/config.yaml
+        msg: "Keine Paket-Installation gefunden (User mlc-edge-proxy, /usr/bin/mlc-edge-proxy, /etc/mlc-edge-proxy/config.yaml). Für den Betrieb aus dem Repo: task install-service:local"
     cmds:
       - sudo cp deployment/proxy.service /etc/systemd/system/mlc-edge-proxy.service
       - sudo systemctl daemon-reload

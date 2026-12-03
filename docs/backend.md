@@ -83,7 +83,8 @@ Alle `monitor.interval_s` Sekunden (Vorgabe 30) ein `POST` an `monitor.ingest_ur
 | `service_state` | 1 läuft · 2 pausiert · 3 leert |
 | `svc_uptime_s` | Laufzeit seit dem Start |
 | `svc_buffer_pending`, `svc_buffer_mb` | Nachrichten bzw. MB im Puffer |
-| `svc_upstream_connected`, `svc_zigbee_connected` | 1/0 — Upstream erreichbar, zigbee2mqtt verbunden |
+| `svc_upstream_connected`, `svc_zigbee_connected` | 1/0 — Upstream erreichbar, ein lokaler Client ist verbunden |
+| `svc_bridge_online`, `svc_bridge_state_age_s` | 1/0 — was zigbee2mqtt zuletzt auf `<base>/bridge/state` gemeldet hat (`online`, oder `offline` als letzter Wille), und die Sekunden seit dieser Meldung. Fehlen, bis ein Zustand gesehen wurde — ein Standort ohne zigbee2mqtt meldet nichts. Bei mehreren Bridges: 0, sobald eine offline ist |
 | `svc_last_forward_age_s`, `svc_last_receive_age_s` | Sekunden seit der letzten Weiterleitung bzw. dem letzten Empfang (fehlen bis zum ersten Mal) |
 | `svc_forward_failed_total`, `svc_dropped_full_total`, `svc_dead_lettered_total` | Fehlversuche, wegen vollem Puffer verworfen, endgültig abgelehnt |
 

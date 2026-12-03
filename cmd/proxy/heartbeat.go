@@ -39,6 +39,12 @@ func heartbeatReadings(db *storage.Store, fwd forwarder.Forwarder, w *worker.Wor
 		if t := metrics.LastReceived(); !t.IsZero() {
 			out["svc_last_receive_age_s"] = ageSeconds(t)
 		}
+		// Zustand der zigbee2mqtt-Bridge (bridge/state). Fehlt, solange keine Zustandsmeldung
+		// kam — ein Standort ohne zigbee2mqtt meldet so keinen Ausfall (T-AFMQ-20261202-02).
+		if online, known, at := broker.BridgeState(); known {
+			out["svc_bridge_online"] = boolValue(online)
+			out["svc_bridge_state_age_s"] = ageSeconds(at)
+		}
 		return out
 	}
 }

@@ -83,7 +83,8 @@ Every `monitor.interval_s` seconds (default 30) a `POST` to `monitor.ingest_url`
 | `service_state` | 1 running · 2 paused · 3 draining |
 | `svc_uptime_s` | uptime since start |
 | `svc_buffer_pending`, `svc_buffer_mb` | messages / MB in the buffer |
-| `svc_upstream_connected`, `svc_zigbee_connected` | 1/0 — upstream reachable, zigbee2mqtt connected |
+| `svc_upstream_connected`, `svc_zigbee_connected` | 1/0 — upstream reachable, a local client is connected |
+| `svc_bridge_online`, `svc_bridge_state_age_s` | 1/0 — what zigbee2mqtt last reported on `<base>/bridge/state` (`online`, or `offline` as its last will), and the seconds since that report. Missing until a state has been seen, so a site without zigbee2mqtt reports nothing. With several bridges: 0 as soon as one is offline |
 | `svc_last_forward_age_s`, `svc_last_receive_age_s` | seconds since the last forward / receive (missing until the first one) |
 | `svc_forward_failed_total`, `svc_dropped_full_total`, `svc_dead_lettered_total` | failed attempts, dropped because the buffer was full, permanently rejected |
 

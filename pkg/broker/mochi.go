@@ -69,11 +69,19 @@ func (h *StoreHook) ID() string {
 }
 
 // Provides prüft, welche Event-Typen dieser Hook verarbeitet.
-// In unserem Fall wird nur der OnPublish-Event abgefangen.
+// OnPublish für alles, was ein Client publiziert; OnWillSent, weil der letzte Wille eines Clients
+// (zigbee2mqtt: bridge/state „offline“) nicht über OnPublish läuft.
 func (h *StoreHook) Provides(b byte) bool {
 	return bytes.Contains([]byte{
 		mqtt.OnPublish,
+		mqtt.OnWillSent,
 	}, []byte{b})
+}
+
+// OnWillSent: Der Broker hat den letzten Willen eines Clients verschickt. Uns interessiert nur
+// der Zustand der zigbee2mqtt-Bridge (bridge.go); gepuffert oder weitergeleitet wird nichts.
+func (h *StoreHook) OnWillSent(_ *mqtt.Client, pk packets.Packet) {
+	noteBridgeState(pk.TopicName, pk.Payload, time.Now())
 }
 
 // OnPublish wird aufgerufen, wenn ein Client eine Nachricht auf dem Broker publiziert.
@@ -86,6 +94,9 @@ func (h *StoreHook) OnPublish(cl *mqtt.Client, pk packets.Packet) (packets.Packe
 	}
 	metrics.IncReceived()
 	observe(pk.TopicName, pk.Payload)
+	// Zustand der Bridge merken — vor Filter und Puffer: Er gehört ins Lebenszeichen, auch wenn
+	// bridge/… nicht weitergeleitet wird.
+	noteBridgeState(pk.TopicName, pk.Payload, time.Now())
 
 	// "Tail Drop": Wenn die Festplatte (DB) voll ist, verwerfen wir sofort alle neuen Nachrichten.
 	if h.diskFull.Load() {

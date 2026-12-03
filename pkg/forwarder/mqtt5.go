@@ -12,7 +12,6 @@ import (
 
 	"github.com/eclipse/paho.golang/autopaho"
 	"github.com/eclipse/paho.golang/paho"
-	"github.com/eclipse/paho.golang/paho/extensions/topicaliases"
 	"mlc2afmqttproxy/pkg/config"
 )
 
@@ -96,18 +95,23 @@ func (f *MQTT5Forwarder) connectClient() error {
 		cliCfg.SetUsernamePassword(f.username, []byte(f.password))
 	}
 
-	var taHandler *topicaliases.TAHandler
+	var taHandler *topicAliases
 	if f.enableTopicAlias {
-		taHandler = topicaliases.NewTAHandler(64) // Ausreichend für Zigbee (spart massiv Bandbreite)
-		cliCfg.ClientConfig.PublishHook = taHandler.PublishHook
+		taHandler = newTopicAliases(64) // Ausreichend für Zigbee (spart massiv Bandbreite)
+		cliCfg.ClientConfig.PublishHook = taHandler.publishHook
 	}
 
 	cliCfg.OnConnectionUp = func(cm *autopaho.ConnectionManager, connAck *paho.Connack) {
 		f.online.Store(true)
 		log.Printf("[MQTT5-Upstream] Erfolgreich verbunden mit %s", f.Upstream)
 		if taHandler != nil {
-			taHandler.ResetAll() // Wichtig für Server-Restarts, damit die Aliases beim neuen Connect neu verhandelt werden!
-			log.Printf("[MQTT5-Upstream] Topic Aliases für neue Session zurückgesetzt.")
+			// Aliase gelten nur je Verbindung; der Broker sagt im CONNACK, wie viele er erlaubt.
+			var brokerMax uint16
+			if connAck != nil && connAck.Properties != nil && connAck.Properties.TopicAliasMaximum != nil {
+				brokerMax = *connAck.Properties.TopicAliasMaximum
+			}
+			taHandler.reset(brokerMax)
+			log.Printf("[MQTT5-Upstream] Topic Aliases für neue Session zurückgesetzt (Broker erlaubt %d).", brokerMax)
 			}
 
 			// Downstream Publish-Handler registrieren (einmalig)

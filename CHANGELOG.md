@@ -4,6 +4,11 @@ One line per change. Background, measurements and ticket references: release not
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-03
+
+### Fixed
+- Crash with MQTT 5 topic aliases (`mqtt.topic_alias`, routes `topic_alias`): with more than 64 different topics in one connection the proxy panicked (`index out of range [65] with length 65` in paho.golang's topic alias extension) and was restarted by systemd. The proxy now assigns aliases itself, at most as many as the broker allows in its CONNACK (`TopicAliasMaximum`); further topics are sent in full.
+
 ## [1.5.0] - 2026-12-03
 
 **Upgrade:** commands from the upstream now reach zigbee2mqtt through the proxy, switched on by default. Without configuration the upstream may set the controls (`state`, `brightness`, `color_temp`, `color`, `position`, `state_<channel>`) of every device (a route: of its own devices); `control.enabled: false` turns this off. `mqtt.downstream_config` is ignored (it never worked) and `…/set`, `…/get` and `bridge/request/…` are no longer forwarded upstream. If zigbee2mqtt is attached to another broker (e.g. Mosquitto next to Home Assistant), set `control.broker`.

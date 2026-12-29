@@ -26,3 +26,5 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - name: vet, tests (race), govulncheck, version stamp
         run: task check
+      - name: Starts on processors without AVX
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-user && task cpu:check

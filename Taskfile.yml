@@ -17,16 +17,19 @@ vars:
 tasks:
   build-server:
     desc: "Baut das Go-Backend in den bin/ Ordner"
+    # Ohne C-Code: 1.5.1 enthielt AVX-Befehle aus runtime/cgo und startete auf Celerons nicht.
+    env: {CGO_ENABLED: "0"}
     cmds:
       - mkdir -p bin
-      - go build -ldflags="{{.LDFLAGS}}" -o bin/mlc-edge-proxy ./cmd/proxy
+      - go build -trimpath -ldflags="{{.LDFLAGS}}" -o bin/mlc-edge-proxy ./cmd/proxy
 
 
   build-bridge:
     desc: "Baut das MQTT Bridge CLI-Tool in den bin/ Ordner"
+    env: {CGO_ENABLED: "0"}
     cmds:
       - mkdir -p bin
-      - go build -ldflags="{{.LDFLAGS}}" -o bin/mqttbridge ./cmd/mqttbridge
+      - go build -trimpath -ldflags="{{.LDFLAGS}}" -o bin/mqttbridge ./cmd/mqttbridge
 
   build:
     desc: "Baut Server und Bridge"
@@ -133,6 +136,33 @@ tasks:
       - mkdir -p build/dist
       - cd build/package && go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0 pkg --packager rpm --target ../dist/
       - cd build/package && go run github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.47.0 pkg --packager deb --target ../dist/
+
+  dist:
+    desc: "Archive mit Proxy und Bridge für Linux, macOS und Windows nach build/dist, dazu SHA256SUMS über alle Pakete"
+    deps: [package]
+    env: {CGO_ENABLED: "0"}
+    cmds:
+      - for: [linux-amd64, linux-arm64, darwin-amd64, darwin-arm64, windows-amd64]
+        cmd: |
+          set -e
+          export GOOS="$(echo {{.ITEM}} | cut -d- -f1)" GOARCH="$(echo {{.ITEM}} | cut -d- -f2)"
+          n="mlc-edge-proxy-{{.VERSION}}-{{.ITEM}}"; ext=""; [ "$GOOS" = windows ] && ext=.exe
+          tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; mkdir "$tmp/$n"
+          go build -trimpath -ldflags="{{.LDFLAGS}}" -o "$tmp/$n/mlc-edge-proxy$ext" ./cmd/proxy
+          go build -trimpath -ldflags="{{.LDFLAGS}}" -o "$tmp/$n/mqttbridge$ext" ./cmd/mqttbridge
+          cp config.example.yaml LICENSE "$tmp/$n/"
+          tar -C "$tmp" --owner=0 --group=0 -czf "build/dist/$n.tar.gz" "$n"
+      - cd build/dist && sha256sum mlc-edge-proxy*{{.VERSION}}* > SHA256SUMS
+
+  cpu:check:
+    desc: "Startet die Binaries auf einem simulierten Prozessor ohne AVX (braucht qemu-user)"
+    deps: [build]
+    preconditions:
+      - sh: command -v qemu-x86_64
+        msg: "qemu-x86_64 fehlt: sudo apt install qemu-user"
+    cmds:
+      - qemu-x86_64 -cpu Nehalem bin/mlc-edge-proxy --version
+      - qemu-x86_64 -cpu Nehalem bin/mqttbridge -version
 
   version:check:
     desc: "Versionsstempel am gebauten Binary prüfen: task build meldet VERSION, ein nacktes go build meldet dev"

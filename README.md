@@ -67,12 +67,15 @@ Das Projekt nutzt [Task](https://taskfile.dev/) für automatisierte Builds.
 2. **Kompilieren:** `task build`
 3. **Lokal starten:** `task run`
 
+### Fertige Programme
+Jedes [Release](https://github.com/mlechner911/mlc2afmqttproxy/releases) enthält dieselbe Version für alle Plattformen: DEB und RPM (x86-64) sowie Archive mit Proxy und Bridge für Linux (x86-64, ARM64), macOS (Intel, Apple Silicon) und Windows. Prüfsummen: `SHA256SUMS`.
+
 ### Systemweite Installation (RPM / DEB)
 Für den produktiven Einsatz empfehlen wir die generierten RPM- oder DEB-Pakete. Diese legen automatisch einen dedizierten User (`mlc-edge-proxy`) an, kopieren die Config nach `/etc/mlc-edge-proxy/` und richten den systemd-Service ein.
 
 1. **Pakete bauen:** `task package`
 2. **Installieren:**
-   - Debian/Ubuntu/Raspberry Pi: `sudo apt install ./build/dist/mlc-edge-proxy_*.deb`
+   - Debian/Ubuntu (x86-64): `sudo apt install ./build/dist/mlc-edge-proxy_*.deb`
    - CentOS/RHEL/Fedora: `sudo rpm -i build/dist/mlc-edge-proxy-*.rpm`
 3. **Config anpassen:** `sudo nano /etc/mlc-edge-proxy/config.yaml`
 4. **Service neustarten:** `sudo systemctl restart mlc-edge-proxy`

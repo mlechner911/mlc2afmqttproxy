@@ -4,6 +4,17 @@ One line per change. Background, measurements and ticket references: release not
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-29
+
+### Fixed
+- The packages crashed at start with `SIGILL` on processors without AVX (e.g. Intel Celeron N5095): the C part of the Go runtime contained AVX instructions. Proxy and bridge are now built without C code; they are static and no longer depend on the glibc version. CI starts them on a simulated processor without AVX.
+
+### Added
+- Release archives with proxy and bridge for Linux (x86-64, ARM64), macOS (Intel, Apple Silicon) and Windows, plus `SHA256SUMS`.
+
+### Security
+- Go 1.26.12 and `golang.org/x/net` 0.65 (GO-2026-7037, -7049, -7051, -7052).
+
 ## [1.5.1] - 2026-12-03
 
 ### Fixed

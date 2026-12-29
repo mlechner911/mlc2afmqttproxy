@@ -61,6 +61,10 @@ Whether you are forwarding IoT data centrally to the cloud or integrating it int
 * **Best Practice Setup**: For a detailed overview of the optimal, fail-safe hardware setup, see [Best Setup & Integration (German)](docs/best_setup.md).
 
 ## Quickstart
+Every [release](https://github.com/mlechner911/mlc2afmqttproxy/releases) contains the same version for all platforms: DEB and RPM (x86-64), plus archives with proxy and bridge for Linux (x86-64, ARM64), macOS (Intel, Apple Silicon) and Windows. Checksums: `SHA256SUMS`.
+
+To build it yourself:
+
 The project uses [Task](https://taskfile.dev/) for automated builds.
 
 1. **Resolve Dependencies:** `task setup`

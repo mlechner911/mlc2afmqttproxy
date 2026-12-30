@@ -4,6 +4,8 @@ One line per change. Background, measurements and ticket references: release not
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-30
+
 ### Added
 - Devices: the proxy remembers at which intervals each Zigbee device reports and its longest gaps, with their cause (device, proxy not running, zigbee2mqtt offline, several devices silent); shown when a device is opened and as `rhythm`/`own_rhythm` in `/api/v1/devices`. Kept locally, nothing is sent upstream.
 

@@ -79,14 +79,36 @@ function row(d, periodKey) {
         el('td', { class: 'py-1.5 pr-4 text-right tabular-nums' }, age == null ? '–' : `${fmtDuration(age)} ago`),
         el('td', { class: 'py-1.5 pr-4 text-right tabular-nums' }, d.battery != null ? `${d.battery} %` : '–'),
         el('td', { class: 'py-1.5 text-right tabular-nums' }, d.linkquality ?? '–'));
-    const detail = el('tr', { class: open === d.name ? '' : 'hidden' }, el('td', { colspan: 8, class: 'pb-3' }));
+    const chart = el('div', {});
+    const detail = el('tr', { class: open === d.name ? '' : 'hidden' }, el('td', { colspan: 8, class: 'pb-3' }, [
+        rhythm(d.own_rhythm ? 'All messages' : 'Rhythm', d.rhythm), rhythm('Without button presses', d.own_rhythm), chart]));
     tr.addEventListener('click', () => {
         open = open === d.name ? null : d.name;
         document.querySelectorAll('#devices tbody tr.detail-open').forEach((x) => x.classList.add('hidden'));
-        if (open) { detail.classList.remove('hidden'); detail.classList.add('detail-open'); showHistory(d.name, detail.firstChild); }
+        if (open) { detail.classList.remove('hidden'); detail.classList.add('detail-open'); showHistory(d.name, chart); }
     });
-    if (open === d.name) { detail.classList.add('detail-open'); queueMicrotask(() => showHistory(d.name, detail.firstChild)); }
+    if (open === d.name) { detail.classList.add('detail-open'); queueMicrotask(() => showHistory(d.name, chart)); }
     return [tr, detail];
+}
+
+const CAUSES = { proxy: 'proxy not running', bridge: 'zigbee2mqtt offline', shared: 'several devices silent' };
+
+// rhythm: üblicher Abstand und die längsten Lücken; Ausfälle, für die das Gerät nichts kann, extra.
+function rhythm(label, r) {
+    if (!r) return '';
+    const usual = r.typical_s
+        ? `half of the messages within ${fmtDuration(r.typical_s)}, 95 % within ${fmtDuration(r.usual_max_s)}` : 'too few messages yet';
+    const list = (gaps) => gaps.map((g) => {
+        const length = fmtDuration((Date.parse(g.to) - Date.parse(g.from)) / 1000);
+        const cause = CAUSES[g.cause] ? `, ${CAUSES[g.cause]}` : '';
+        return `${length} (${new Date(g.from).toLocaleString()}${cause})`;
+    }).join(' · ');
+    const line = (text) => el('p', { class: 'mb-1 text-xs text-slate-500 dark:text-slate-400' }, text);
+    return el('div', {}, [
+        line(`${label} since ${new Date(r.since).toLocaleString()}: ${usual}`),
+        r.gaps.length ? line(`Longest gaps: ${list(r.gaps)}`) : '',
+        r.outages.length ? line(`Not caused by the device: ${list(r.outages)}`) : '',
+    ]);
 }
 
 // showHistory: Tag und Woche stundenweise, Monat und Jahr tageweise.

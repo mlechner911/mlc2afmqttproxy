@@ -19,6 +19,53 @@ definitions:
       time:
         type: string
     type: object
+  devices.Gap:
+    properties:
+      cause:
+        enum:
+        - device
+        - proxy
+        - bridge
+        - shared
+        example: device
+        type: string
+      from:
+        type: string
+      linkquality:
+        description: |-
+          LinkQuality ist der Empfang der letzten Meldung davor: Ein schlechter Platz ist kein
+          schlechtes Gerät.
+        type: number
+      to:
+        type: string
+    type: object
+  devices.Rhythm:
+    properties:
+      gaps:
+        description: 'Gaps: die längsten Lücken, für die nur das Gerät als Ursache
+          bleibt.'
+        items:
+          $ref: '#/definitions/devices.Gap'
+        type: array
+      outages:
+        description: 'Outages: die längsten Lücken durch Ausfälle von Proxy, zigbee2mqtt
+          oder Umgebung.'
+        items:
+          $ref: '#/definitions/devices.Gap'
+        type: array
+      since:
+        type: string
+      typical_s:
+        description: 'TypicalS: Die Hälfte der Abstände ist höchstens so lang; 0 =
+          noch zu wenige Meldungen.'
+        example: 30
+        type: integer
+      usual_max_s:
+        description: 'UsualMaxS: 95 % der Abstände sind höchstens so lang; 0 = noch
+          zu wenige Meldungen.'
+        example: 60
+        type: integer
+    type: object
   history.Day:
     properties:
       buffer_max:
@@ -264,8 +311,19 @@ definitions:
       name:
         example: Wohnzimmer Temperatur
         type: string
+      own_rhythm:
+        allOf:
+        - $ref: '#/definitions/devices.Rhythm'
+        description: |-
+          OwnRhythm: dasselbe ohne Tastendrücke, nur bei Geräten, die welche senden. Dass niemand
+          drückt, ist kein Ausfall; bleiben auch die Meldungen von selbst aus, stimmt etwas nicht.
       power_source:
         type: string
+      rhythm:
+        allOf:
+        - $ref: '#/definitions/devices.Rhythm'
+        description: 'Rhythm: wie regelmäßig es sendet, mit den längsten Lücken; fehlt
+          vor der ersten Meldung.'
       status:
         example: ok
         type: string

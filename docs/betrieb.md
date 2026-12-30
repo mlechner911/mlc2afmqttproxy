@@ -89,6 +89,15 @@ Tageswerte und Unterbrechungen 400 Tage, `devices.json` mit „zuletzt gesehen�
 der Proxy läuft weiter. Ein Gerät gilt als **still**, wenn es länger als das Dreifache seines
 üblichen Sendeabstands (letzte 7 Tage, mindestens 1 h) nichts gemeldet hat.
 
+**Lücken je Gerät:** Der Proxy merkt sich in `rhythms.json`, in welchem Abstand jedes Gerät sendet,
+und die fünf längsten Pausen ab 1 min (Klick auf ein Gerät, oder `rhythm` in `/api/v1/devices`). Jede
+Pause hat eine Ursache: `device` (keine andere bekannt), `proxy` (Proxy lief nicht), `bridge`
+(zigbee2mqtt war offline) oder `shared` (mindestens zwei weitere Geräte schwiegen zugleich, z. B. ohne
+ihren Repeater). Nur `device` sagt etwas über das Gerät. Bei Geräten mit Tasten zählt `own_rhythm`
+allein die Meldungen, die sie von selbst schicken, etwa den Batteriestand. Steht `last_seen` in den
+Meldungen (zigbee2mqtt: `advanced.last_seen`), gilt diese Zeit; so zählen beim Start noch einmal
+gesendete Werte nicht als neue Meldung. An den Upstream geht davon nichts.
+
 ## Konfiguration sichern
 
 `config.yaml` enthält die Zugangsdaten und ist **nicht** im Repository. Geht sie verloren, startet

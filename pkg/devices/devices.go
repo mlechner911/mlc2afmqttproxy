@@ -36,6 +36,11 @@ type Device struct {
 	Known bool `json:"known"`
 	// Writable: per <name>/set schreibbare Eigenschaften laut z2m-Definition (exposes).
 	Writable []string `json:"writable,omitempty"`
+	// Rhythm: wie regelmäßig es sendet, mit den längsten Lücken; fehlt vor der ersten Meldung.
+	Rhythm *Rhythm `json:"rhythm,omitempty"`
+	// OwnRhythm: dasselbe ohne Tastendrücke, nur bei Geräten, die welche senden. Dass niemand
+	// drückt, ist kein Ausfall; bleiben auch die Meldungen von selbst aus, stimmt etwas nicht.
+	OwnRhythm *Rhythm `json:"own_rhythm,omitempty"`
 }
 
 // Tracker sammelt Gerätedaten aus den empfangenen Nachrichten. Sicher für parallele Aufrufe.
@@ -46,6 +51,7 @@ type Tracker struct {
 	devices map[string]*Device // Name → Gerät
 	pending map[string]int64   // Name → Nachrichten seit dem letzten Drain
 	dirty   bool
+	rhythms rhythms
 }
 
 // New legt einen Tracker für das Basis-Topic base an (leer = DefaultBaseTopic).
@@ -54,7 +60,7 @@ func New(base string) *Tracker {
 		base = DefaultBaseTopic
 	}
 	return &Tracker{prefix: strings.TrimSuffix(base, "/") + "/",
-		devices: map[string]*Device{}, pending: map[string]int64{}}
+		devices: map[string]*Device{}, pending: map[string]int64{}, rhythms: newRhythms()}
 }
 
 // Observe verarbeitet eine empfangene Nachricht. Andere Topics als die von zigbee2mqtt werden
@@ -68,11 +74,15 @@ func (t *Tracker) Observe(topic string, payload []byte, at time.Time) {
 		t.setBridgeDevices(payload)
 		return
 	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if rest == "bridge/state" {
+		t.rhythms.setBridge(bridgeState(payload), at)
+		return
+	}
 	if strings.HasPrefix(rest, "bridge/") {
 		return
 	}
-	t.mu.Lock()
-	defer t.mu.Unlock()
 	if name, ok := strings.CutSuffix(rest, "/availability"); ok && t.isDevice(name) {
 		t.device(name).Availability = availability(payload)
 		t.dirty = true
@@ -82,8 +92,8 @@ func (t *Tracker) Observe(topic string, payload []byte, at time.Time) {
 		return // z. B. <name>/set oder <name>/get — Befehle an das Gerät, keine Meldung von ihm
 	}
 	d := t.device(rest)
-	d.LastSeen = at
 	readState(d, payload)
+	d.LastSeen = t.rhythms.observe(d, payload, at)
 	t.pending[rest]++
 	t.dirty = true
 }
@@ -144,7 +154,14 @@ func (t *Tracker) List() []Device {
 	out := make([]Device, 0, len(t.devices))
 	for _, d := range t.devices {
 		if d.Type != "Coordinator" {
-			out = append(out, *d)
+			c := *d
+			if r := t.rhythms.All[rhythmKey(d)]; r != nil {
+				c.Rhythm = r.info()
+			}
+			if r := t.rhythms.Own[rhythmKey(d)]; r != nil {
+				c.OwnRhythm = r.info()
+			}
+			out = append(out, c)
 		}
 	}
 	return out

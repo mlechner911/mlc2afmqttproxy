@@ -321,6 +321,63 @@ const docTemplate = `{
                 }
             }
         },
+        "devices.Gap": {
+            "type": "object",
+            "properties": {
+                "cause": {
+                    "type": "string",
+                    "enum": [
+                        "device",
+                        "proxy",
+                        "bridge",
+                        "shared"
+                    ],
+                    "example": "device"
+                },
+                "from": {
+                    "type": "string"
+                },
+                "linkquality": {
+                    "description": "LinkQuality ist der Empfang der letzten Meldung davor: Ein schlechter Platz ist kein\nschlechtes Gerät.",
+                    "type": "number"
+                },
+                "to": {
+                    "type": "string"
+                }
+            }
+        },
+        "devices.Rhythm": {
+            "type": "object",
+            "properties": {
+                "gaps": {
+                    "description": "Gaps: die längsten Lücken, für die nur das Gerät als Ursache bleibt.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/devices.Gap"
+                    }
+                },
+                "outages": {
+                    "description": "Outages: die längsten Lücken durch Ausfälle von Proxy, zigbee2mqtt oder Umgebung.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/devices.Gap"
+                    }
+                },
+                "since": {
+                    "type": "string"
+                },
+                "typical_s": {
+                    "description": "TypicalS: Die Hälfte der Abstände ist höchstens so lang; 0 = noch zu wenige Meldungen.",
+                    "type": "integer",
+                    "example": 30
+                },
+                "usual_max_s": {
+                    "description": "UsualMaxS: 95 % der Abstände sind höchstens so lang; 0 = noch zu wenige Meldungen.",
+                    "type": "integer",
+                    "example": 60
+                }
+            }
+        },
         "history.Day": {
             "type": "object",
             "properties": {
@@ -671,8 +728,24 @@ const docTemplate = `{
                     "type": "string",
                     "example": "Wohnzimmer Temperatur"
                 },
+                "own_rhythm": {
+                    "description": "OwnRhythm: dasselbe ohne Tastendrücke, nur bei Geräten, die welche senden. Dass niemand\ndrückt, ist kein Ausfall; bleiben auch die Meldungen von selbst aus, stimmt etwas nicht.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/devices.Rhythm"
+                        }
+                    ]
+                },
                 "power_source": {
                     "type": "string"
+                },
+                "rhythm": {
+                    "description": "Rhythm: wie regelmäßig es sendet, mit den längsten Lücken; fehlt vor der ersten Meldung.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/devices.Rhythm"
+                        }
+                    ]
                 },
                 "status": {
                     "type": "string",

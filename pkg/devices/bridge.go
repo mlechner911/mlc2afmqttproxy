@@ -81,6 +81,7 @@ func (t *Tracker) setBridgeDevices(payload []byte) {
 		next[b.FriendlyName] = d
 	}
 	t.devices = next
+	t.rhythms.keep(next)
 	t.dirty = true
 }
 
@@ -123,7 +124,11 @@ func (t *Tracker) Save(path string) error {
 	}
 	t.dirty = false
 	t.mu.Unlock()
-	if err := writeAtomic(path, list); err != nil {
+	raw, err := json.Marshal(list)
+	if err != nil {
+		return fmt.Errorf("geräte serialisieren: %w", err)
+	}
+	if err := writeAtomic(path, raw); err != nil {
 		t.mu.Lock()
 		t.dirty = true // beim nächsten Mal erneut versuchen
 		t.mu.Unlock()
@@ -132,11 +137,7 @@ func (t *Tracker) Save(path string) error {
 	return nil
 }
 
-func writeAtomic(path string, list []Device) error {
-	raw, err := json.Marshal(list)
-	if err != nil {
-		return fmt.Errorf("geräte serialisieren: %w", err)
-	}
+func writeAtomic(path string, raw []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return fmt.Errorf("geräte verzeichnis: %w", err)
 	}

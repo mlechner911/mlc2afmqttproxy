@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"path/filepath"
+	"time"
 
 	"mlc2afmqttproxy/pkg/config"
 	"mlc2afmqttproxy/pkg/devices"
@@ -33,9 +35,13 @@ func openDevices(cfg *config.Config, h *history.Store) *devices.Tracker {
 	if err := t.Load(path); err != nil {
 		log.Printf("[devices] %v", err)
 	}
+	rhythms := filepath.Join(cfg.Storage.Path, "history", "rhythms.json")
+	if err := t.LoadRhythms(rhythms, time.Now()); err != nil {
+		log.Printf("[devices] %v", err)
+	}
 	if h != nil {
 		h.OnFlush = func() {
-			if err := t.Save(path); err != nil {
+			if err := errors.Join(t.Save(path), t.SaveRhythms(rhythms, time.Now())); err != nil {
 				log.Printf("[devices] Sichern fehlgeschlagen: %v", err)
 			}
 		}

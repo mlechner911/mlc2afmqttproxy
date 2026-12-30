@@ -88,6 +88,15 @@ days, daily values and interruptions for 400 days, `devices.json` with "last see
 keeps running. A device counts as **silent** when it has not reported for three times its usual
 interval (last 7 days, at least 1 h).
 
+**Gaps per device:** in `rhythms.json` the proxy remembers at which intervals each device reports and
+its five longest pauses of 1 min or more (click a device, or `rhythm` in `/api/v1/devices`). Every
+pause has a cause: `device` (no other one known), `proxy` (the proxy was not running), `bridge`
+(zigbee2mqtt was offline) or `shared` (at least two more devices were silent at the same time, e.g.
+without their repeater). Only `device` says something about the device. For devices with buttons
+`own_rhythm` counts only the messages they send by themselves, such as the battery level. If messages
+carry `last_seen` (zigbee2mqtt: `advanced.last_seen`), that time counts, so values sent again at a
+start are not taken for new messages. None of this is sent upstream.
+
 ## Backing up the configuration
 
 `config.yaml` holds the credentials and is **not** in the repository. If it is lost, the proxy will

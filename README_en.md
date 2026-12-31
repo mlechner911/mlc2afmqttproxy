@@ -129,6 +129,10 @@ Use `./bin/mqttbridge --help` for more options.
 - **Advanced use** — connecting your own backend: heartbeat, remote control, switching devices,
   with a flow diagram: [docs/backend_en.md](docs/backend_en.md).
 
+## Reporting vulnerabilities
+
+Please report them by e-mail, not as a public issue: see [SECURITY.md](SECURITY.md).
+
 ## Versioning
 The version of the proxy is automatically derived from your Git tags during the build (`task build`) and compiled into the binary. It can be queried at any time via the `GET /api/v1/health` endpoint.
 

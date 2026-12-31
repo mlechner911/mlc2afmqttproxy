@@ -152,6 +152,10 @@ Nutze `./bin/mqttbridge --help` für weitere Optionen.
 - **Erweiterte Nutzung** — eigenes Backend anbinden: Heartbeat, Fernsteuerung, Geräte schalten,
   mit Ablaufdiagramm: [docs/backend.md](docs/backend.md).
 
+## Sicherheitslücken melden
+
+Bitte nicht als öffentliches Issue, sondern per E-Mail: siehe [SECURITY.md](SECURITY.md).
+
 ## Versionierung
 Die Version des Proxys wird beim Bauen (`task build`) automatisch aus deinen Git-Tags abgeleitet und fest in das Binary kompiliert. Sie kann jederzeit über den `GET /api/v1/health` Endpunkt abgefragt werden.
 

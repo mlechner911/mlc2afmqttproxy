@@ -4,6 +4,9 @@ One line per change. Background, measurements and ticket references: release not
 
 ## [Unreleased]
 
+### Security
+- `SECURITY.md`: how to report a vulnerability.
+
 ## [1.6.0] - 2026-12-30
 
 ### Added

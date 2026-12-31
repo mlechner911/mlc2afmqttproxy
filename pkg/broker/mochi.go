@@ -324,9 +324,16 @@ func StartLocalBroker(bind string, users []config.LocalUser, port int, wsPort in
 // MaxLocalPacketSize ist die größte Nachricht, die der lokale Broker annimmt (1 MiB).
 const MaxLocalPacketSize = 1 << 20
 
+// retainedSeconds: Gespeicherte (retained) Nachrichten bleiben, bis sie ersetzt oder gelöscht werden.
+// Mochi verwirft sie sonst nach 24 h; zigbee2mqtt sendet Geräteliste und Zustand aber nur beim
+// Verbinden. 0 („unbegrenzt“) geht nicht: Damit liefen Quittungen für QoS 2 sofort ab. 100 Jahre
+// passen noch in das Feld des Protokolls (uint32).
+const retainedSeconds = 100 * 365 * 24 * 60 * 60
+
 func localCapabilities() *mqtt.Capabilities {
 	c := mqtt.NewDefaultServerCapabilities()
 	c.MaximumPacketSize = MaxLocalPacketSize
+	c.MaximumMessageExpiryInterval = retainedSeconds
 	return c
 }
 

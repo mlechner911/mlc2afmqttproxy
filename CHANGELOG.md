@@ -4,6 +4,9 @@ One line per change. Background, measurements and ticket references: release not
 
 ## [Unreleased]
 
+### Fixed
+- Local broker: retained messages no longer disappear after 24 hours. A client connecting later (e.g. a dashboard or automation) got neither device list nor state of zigbee2mqtt until zigbee2mqtt was restarted.
+
 ### Security
 - `SECURITY.md`: how to report a vulnerability.
 

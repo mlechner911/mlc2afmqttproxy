@@ -111,16 +111,17 @@ func run() int {
 	devs := openDevices(cfg, hist)
 	// Beobachter am Broker: Gerätestatistik und — für den Rückweg — die Zustandsmeldungen, auf
 	// die eine Quittung wartet.
-	waiters := control.NewWaiters(zigbeeBase(cfg))
+	waiters := control.NewWaiters()
 	broker.SetObserver(func(topic string, payload []byte, at time.Time) {
 		devs.Observe(topic, payload, at)
 		waiters.Observe(topic, payload)
 	})
 	prepareControl(cfg)
+	logNetworks(cfg)
 
 	// 4. Mochi MQTT Broker starten
 	log.Printf("Lokal-Broker lauscht auf TCP :%d und WebSocket :%d", cfg.MQTT.LocalPort, cfg.MQTT.WsPort)
-	mochiBroker, err := broker.StartLocalBroker(cfg.MQTT.Bind, cfg.MQTT.LocalUsers, cfg.MQTT.LocalPort, cfg.MQTT.WsPort, db, cfg.MQTT.Filter, cfg.MQTT.DeduplicateIntervalMs, cfg.MQTT.DeduplicateIgnoreKeys, cfg.Storage.MaxSizeMB, routes...)
+	mochiBroker, err := broker.StartLocalBroker(cfg.MQTT.Bind, cfg.MQTT.LocalUsers, cfg.MQTT.LocalPort, cfg.MQTT.WsPort, db, cfg.MQTT.Filter, cfg.MQTT.DeduplicateIntervalMs, cfg.MQTT.DeduplicateIgnoreKeys, cfg.Storage.MaxSizeMB, cfg.Networks(), routes...)
 	if err != nil {
 		log.Fatalf("Fehler beim Mochi Broker: %v", err)
 	}
@@ -179,6 +180,7 @@ func run() int {
 		}
 		reporter := svcmon.New(svcmon.Options{
 			Device:         cfg.Monitor.Device,
+			FormerDevice:   cfg.Monitor.FormerDevice,
 			Customer:       cfg.Monitor.CustomerNumber,
 			ClientID:       cfg.UpstreamClientID() + "-ctl",
 			IngestURL:      cfg.Monitor.IngestURL,
@@ -189,7 +191,8 @@ func run() int {
 			Username:       cfg.MQTT.Username,
 			Password:       cfg.MQTT.Password,
 			Version:        Version,
-			Readings:       heartbeatReadings(db, fwd, fwWorker, mochiBroker),
+			Readings:       heartbeatReadings(cfg, db, fwd, fwWorker, mochiBroker),
+			Networks:       networkStates(cfg),
 			MaxPause:       time.Duration(cfg.Monitor.MaxPauseMinutes) * time.Minute,
 			OnStop:         triggerShutdown,
 			OnRestart:      triggerRestart,
@@ -275,7 +278,7 @@ func buildRoutes(cfg *config.Config) ([]broker.Route, []*worker.Worker) {
 		if cs, ok := fwd.(interface{ SetClientID(string) }); ok {
 			cs.SetClientID(cfg.UpstreamClientID() + "-route-" + rc.Name)
 		}
-		routes = append(routes, broker.NewRoute(rc, store))
+		routes = append(routes, broker.NewRoute(rc, store, cfg.MQTT.ZigbeeNetworks...))
 		rw := worker.New(store, fwd, cfg.Worker)
 		rw.SetDeadLetter(filepath.Join(cfg.Storage.Path, "routes", rc.Name, "dead-letter.jsonl"))
 		workers = append(workers, rw)

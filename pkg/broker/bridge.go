@@ -2,6 +2,7 @@ package broker
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -66,26 +67,26 @@ func noteBridgeState(topic string, payload []byte, now time.Time) {
 	bridges.mu.Unlock()
 }
 
-// BridgeState liefert den Zustand für das Lebenszeichen. known = false, solange noch keine
-// Zustandsmeldung kam (Standort ohne zigbee2mqtt, oder kurz nach dem Start) — dann wird nichts
-// gemeldet statt „offline“. Bei mehreren Bridges: offline, sobald eine bekannte offline ist.
-// at ist der Empfang der jüngsten Meldung.
-func BridgeState() (online, known bool, at time.Time) {
+// BridgeState liefert den Zustand für das Lebenszeichen, zusammengefasst über die Basis-Topics
+// bases (keine = alle gesehenen). known = false, solange noch keine Zustandsmeldung kam (Standort
+// ohne zigbee2mqtt, oder kurz nach dem Start) — dann wird nichts gemeldet statt „offline“. Bei
+// mehreren Bridges: offline, sobald eine bekannte offline ist. at ist der Empfang der jüngsten
+// Meldung.
+func BridgeState(bases ...string) (online, known bool, at time.Time) {
 	bridges.mu.Lock()
 	defer bridges.mu.Unlock()
-	if len(bridges.m) == 0 {
-		return false, false, time.Time{}
-	}
 	online = true
-	for _, e := range bridges.m {
-		if !e.online {
-			online = false
+	for base, e := range bridges.m {
+		if len(bases) > 0 && !slices.Contains(bases, base) {
+			continue
 		}
+		known = true
+		online = online && e.online
 		if e.at.After(at) {
 			at = e.at
 		}
 	}
-	return online, true, at
+	return online && known, known, at
 }
 
 // resetBridgeState leert den Merker (Tests).

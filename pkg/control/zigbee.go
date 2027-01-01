@@ -22,15 +22,19 @@ func (f FuncZigbee) Publish(_ context.Context, topic string, payload []byte) err
 func (f FuncZigbee) Ready() bool { return f.ReadyFn() }
 
 // BrokerZigbee ist der Weg über einen fremden Broker (z. B. Mosquitto, an dem zigbee2mqtt hängt).
-// Er abonniert dort <base>/+ und füttert die Wartenden mit den Zustandsmeldungen — unabhängig
+// Er abonniert dort <base>/+ je Netz und füttert die Wartenden mit den Zustandsmeldungen — unabhängig
 // davon, ob die mqttbridge zum eigenen Broker läuft.
 type BrokerZigbee struct{ c *conn }
 
-// DialZigbee verbindet mit dem Broker von zigbee2mqtt.
-func DialZigbee(ctx context.Context, server, clientID, username, password, base string, w *Waiters) (*BrokerZigbee, error) {
+// DialZigbee verbindet mit dem Broker von zigbee2mqtt; bases sind die Basis-Topics der Netze.
+func DialZigbee(ctx context.Context, server, clientID, username, password string, bases []string, w *Waiters) (*BrokerZigbee, error) {
+	subs := make([]string, 0, len(bases))
+	for _, b := range bases {
+		subs = append(subs, b+"/+")
+	}
 	c, err := dial(ctx, connOpts{
 		name: "zigbee2mqtt", server: server, clientID: clientID, username: username, password: password,
-		subscribe: []string{base + "/+"},
+		subscribe: subs,
 		onMessage: func(pr autopaho.PublishReceived) { w.Observe(pr.Packet.Topic, pr.Packet.Payload) },
 	})
 	if err != nil {

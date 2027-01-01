@@ -53,14 +53,17 @@ func observe(topic string, payload []byte) {
 // wird nicht gepuffert und nicht nach oben weitergeleitet. Bis 26.11.2026 gingen z. B. die
 // Schaltbefehle von Home Assistant als „Messwerte“ an den Monitor.
 var (
-	commandBase   atomic.Pointer[string]
+	commandBases  atomic.Pointer[[]string]
 	inlineEnabled atomic.Bool
 )
 
-// SetCommandBase setzt das Basis-Topic von zigbee2mqtt für die Erkennung von Befehlen.
-func SetCommandBase(base string) {
-	b := strings.TrimSuffix(base, "/") + "/"
-	commandBase.Store(&b)
+// SetCommandBase setzt die Basis-Topics von zigbee2mqtt für die Erkennung von Befehlen.
+func SetCommandBase(bases ...string) {
+	prefixes := make([]string, 0, len(bases))
+	for _, b := range bases {
+		prefixes = append(prefixes, strings.TrimSuffix(b, "/")+"/")
+	}
+	commandBases.Store(&prefixes)
 }
 
 // EnableInlineClient schaltet den eingebauten Client des Brokers ein (vor StartLocalBroker) — nur
@@ -72,14 +75,20 @@ func isCommand(cl *mqtt.Client, topic string) bool {
 	if cl != nil && cl.Net.Inline {
 		return true
 	}
-	bp := commandBase.Load()
-	if bp == nil {
+	prefixes := commandBases.Load()
+	if prefixes == nil {
 		return false
 	}
-	rest, ok := strings.CutPrefix(topic, *bp)
-	if !ok {
-		return false
+	for _, p := range *prefixes {
+		if rest, ok := strings.CutPrefix(topic, p); ok {
+			return asksZigbee(rest)
+		}
 	}
+	return false
+}
+
+// asksZigbee: rest (Topic ohne Basis) ist an zigbee2mqtt gerichtet.
+func asksZigbee(rest string) bool {
 	if strings.HasPrefix(rest, "bridge/request/") {
 		return true
 	}

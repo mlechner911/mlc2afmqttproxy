@@ -12,7 +12,6 @@ import (
 	"io/fs"
 
 	"github.com/gin-gonic/gin"
-	"mlc2afmqttproxy/pkg/devices"
 	"mlc2afmqttproxy/pkg/history"
 	"mlc2afmqttproxy/pkg/metrics"
 	"mlc2afmqttproxy/pkg/storage"
@@ -102,7 +101,7 @@ var staticFS embed.FS
 // Services sind die optionalen Datenquellen der Statistik-API; nil-Felder lassen ihre Endpunkte weg.
 type Services struct {
 	History *history.Store
-	Devices *devices.Tracker
+	Devices DeviceLister
 	// Status liefert den Kurzstatus (Zustand, Puffer, Verbindungen); nil = ohne /status.
 	Status func() Status
 	// Control liefert den Stand des Rückwegs; nil = ohne /control.

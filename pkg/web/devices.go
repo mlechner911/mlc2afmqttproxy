@@ -33,6 +33,9 @@ type DeviceInfo struct {
 	Status       string `json:"status" example:"ok"`
 }
 
+// DeviceLister liefert die bekannten Zigbee-Geräte.
+type DeviceLister interface{ List() []devices.Device }
+
 // DevicesResponse ist die Geräteübersicht.
 type DevicesResponse struct {
 	Devices []DeviceInfo `json:"devices"`
@@ -53,7 +56,7 @@ type DeviceHistoryResponse struct {
 // @Produce json
 // @Success 200 {object} DevicesResponse
 // @Router /api/v1/devices [get]
-func GetDevicesHandler(t *devices.Tracker, h *history.Store) gin.HandlerFunc {
+func GetDevicesHandler(t DeviceLister, h *history.Store) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		now := time.Now()
 		totals := h.DeviceTotals(now)
@@ -61,14 +64,14 @@ func GetDevicesHandler(t *devices.Tracker, h *history.Store) gin.HandlerFunc {
 		list := t.List()
 		out := make([]DeviceInfo, 0, len(list))
 		for _, d := range list {
-			info := DeviceInfo{Device: d, Messages: totals[d.Name]}
+			info := DeviceInfo{Device: d, Messages: totals[d.HistoryKey()]}
 			if info.Messages.Week >= 3 && ran > 0 {
 				info.AvgIntervalS = ran / info.Messages.Week
 			}
 			info.Status = deviceStatus(info, now)
 			out = append(out, info)
 		}
-		sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+		sort.Slice(out, func(i, j int) bool { return out[i].HistoryKey() < out[j].HistoryKey() })
 		c.JSON(http.StatusOK, DevicesResponse{Devices: out})
 	}
 }
@@ -105,7 +108,7 @@ func deviceStatus(d DeviceInfo, now time.Time) string {
 // @Description Ohne from: Tageswerte der letzten `days` Tage (1–400, Standard 30). Mit from (RFC3339, to optional): Stundenwerte, höchstens 31 Tage.
 // @Tags Devices
 // @Produce json
-// @Param name query string true "Gerätename (friendly_name)"
+// @Param name query string true "key des Geräts, sonst sein Name (friendly_name)"
 // @Param days query int false "Tage"
 // @Param from query string false "Beginn (RFC3339) — Stundenwerte"
 // @Param to query string false "Ende (RFC3339)"

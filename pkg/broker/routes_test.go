@@ -130,7 +130,8 @@ func TestHookWritesToRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rs.Close()
-	h := &StoreHook{store: main, lastSeen: map[string]lastMsg{}, routes: []Route{demoRoute(rs)}}
+	h := &StoreHook{main: &outlet{store: main}, lastSeen: map[string]lastMsg{}, routes: []Route{demoRoute(rs)},
+		outlets: []*outlet{{store: rs}}}
 
 	pub := func(topic, payload string) {
 		var pk packets.Packet

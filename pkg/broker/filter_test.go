@@ -19,7 +19,7 @@ func TestFilterHitsAttributed(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	h := &StoreHook{store: st, lastSeen: map[string]lastMsg{}, filter: &config.FilterConf{
+	h := &StoreHook{main: &outlet{store: st}, lastSeen: map[string]lastMsg{}, filter: &config.FilterConf{
 		AllowedPrefixes: []string{"zigbee2mqtt/"},
 		IgnoredPrefixes: []string{"homeassistant/", "zigbee2mqtt/bridge/logging"},
 	}}
@@ -72,7 +72,7 @@ func TestCommandsNotBuffered(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	h := &StoreHook{store: st, lastSeen: map[string]lastMsg{}}
+	h := &StoreHook{main: &outlet{store: st}, lastSeen: map[string]lastMsg{}}
 	var pk packets.Packet
 	pk.TopicName, pk.Payload = "zigbee2mqtt/0x01/set", []byte(`{"state":"ON"}`)
 	if _, err := h.OnPublish(nil, pk); err != nil {

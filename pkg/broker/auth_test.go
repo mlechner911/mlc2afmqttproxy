@@ -80,7 +80,7 @@ func startBroker(t *testing.T, bind string, users []config.LocalUser) (*storage.
 		t.Fatal(err)
 	}
 	port, ws := freePort(t), freePort(t)
-	srv, err := StartLocalBroker(bind, users, port, ws, st, nil, 0, nil, 1024)
+	srv, err := StartLocalBroker(bind, users, port, ws, st, nil, 0, nil, 1024, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

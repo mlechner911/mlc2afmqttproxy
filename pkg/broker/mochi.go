@@ -45,8 +45,11 @@ type lastMsg struct {
 // eingehenden Publish-Pakete abfängt und sie serialisiert in der BadgerDB ablegt.
 type StoreHook struct {
 	mqtt.HookBase
-	// store ist die Referenz auf den lokalen BadgerDB-Wrapper
-	store *storage.Store
+	// main ist der Puffer des Haupt-Upstreams, outlets sind die der Routen (gleiche Reihenfolge)
+	main    *outlet
+	outlets []*outlet
+	// networks sind die Zigbee-Netze; ihre Kennung kommt beim Ablegen ins Topic (networks.go)
+	networks []config.NetworkConf
 	// filter enthält die optionalen Präfix-Regeln für das Speichern und Weiterleiten
 	filter *config.FilterConf
 	// dedupInterval gibt an, wie viele Millisekunden identische Payloads ignoriert werden
@@ -75,6 +78,7 @@ func (h *StoreHook) Provides(b byte) bool {
 	return bytes.Contains([]byte{
 		mqtt.OnPublish,
 		mqtt.OnWillSent,
+		mqtt.OnStopped,
 	}, []byte{b})
 }
 
@@ -82,6 +86,13 @@ func (h *StoreHook) Provides(b byte) bool {
 // der Zustand der zigbee2mqtt-Bridge (bridge.go); gepuffert oder weitergeleitet wird nichts.
 func (h *StoreHook) OnWillSent(_ *mqtt.Client, pk packets.Packet) {
 	noteBridgeState(pk.TopicName, pk.Payload, time.Now())
+}
+
+// OnStopped: Was noch auf eine Geräteliste wartet, kommt vor dem Ende in den Puffer.
+func (h *StoreHook) OnStopped() {
+	for _, o := range append([]*outlet{h.main}, h.outlets...) {
+		o.releaseAll("Proxy endet")
+	}
 }
 
 // OnPublish wird aufgerufen, wenn ein Client eine Nachricht auf dem Broker publiziert.
@@ -166,37 +177,12 @@ func (h *StoreHook) OnPublish(cl *mqtt.Client, pk packets.Packet) (packets.Packe
 	// und in Ankunftsreihenfolge, auch wenn die Uhr springt.
 	empfangen := time.Now().UTC().Format(time.RFC3339Nano)
 
-	wrapper := PayloadWrapper{
-		Topic:   pk.TopicName,
-		Payload: pk.Payload,
-		Time:    empfangen,
-	}
-
-	val, err := json.Marshal(wrapper)
-	if err != nil {
-		log.Printf("Fehler beim Serialisieren der MQTT-Nachricht: %v", err)
-		return pk, err
-	}
-
-	// Speichern in BadgerDB
-	if _, err := h.store.Append(val); err != nil {
-		log.Printf("Fehler beim Speichern der MQTT-Nachricht in BadgerDB: %v", err)
-	} else {
-		metrics.IncStored()
-	}
+	h.main.put(h.networks, PayloadWrapper{Topic: topic, Payload: pk.Payload, Time: empfangen})
 
 	// Zusätzliche Routen: eigener Puffer je Route, eigene Regeln (Filter, Geräteliste).
-	for _, rt := range h.routes {
-		p, ok := rt.Accept(pk.TopicName, pk.Payload)
-		if !ok {
-			continue
-		}
-		rv, err := json.Marshal(PayloadWrapper{Topic: pk.TopicName, Payload: p, Time: empfangen})
-		if err != nil {
-			continue
-		}
-		if _, err := rt.Store.Append(rv); err != nil {
-			log.Printf("[Route %s] Fehler beim Speichern: %v", rt.Name, err)
+	for i, rt := range h.routes {
+		if p, ok := rt.Accept(topic, pk.Payload); ok {
+			h.outlets[i].put(h.networks, PayloadWrapper{Topic: topic, Payload: p, Time: empfangen})
 		}
 	}
 
@@ -239,7 +225,7 @@ func isPayloadEffectivelyEqual(a, b []byte, ignoreKeys []string) bool {
 // 1. TCP Listener: Auf diesem Port (standardmäßig 1883) lauschen wir auf lokale Geräte wie Zigbee2MQTT.
 // 2. WebSocket Listener: Auf diesem Port (standardmäßig 1885) verbinden sich Web-Clients wie das Svelte Dashboard.
 // Der Registrierte StoreHook stellt sicher, dass alle Publish-Nachrichten persistent gespeichert werden.
-func StartLocalBroker(bind string, users []config.LocalUser, port int, wsPort int, store *storage.Store, filter *config.FilterConf, dedupInterval int, dedupIgnoreKeys []string, maxDbSizeMB int, routes ...Route) (*mqtt.Server, error) {
+func StartLocalBroker(bind string, users []config.LocalUser, port int, wsPort int, store *storage.Store, filter *config.FilterConf, dedupInterval int, dedupIgnoreKeys []string, maxDbSizeMB int, networks []config.NetworkConf, routes ...Route) (*mqtt.Server, error) {
 	// Größte Nachricht: z2m-Zustände sind < 4 KiB, bridge/devices mit vielen Geräten einige 100 KiB.
 	// Bis 07.11.2026 unbegrenzt — eine 100-MB-Nachricht wurde angenommen, kostete fast 1 GB Speicher
 	// und ging danach still verloren, weil die Datenbank sie ablehnte (Sicherheitsprüfung P3-08).
@@ -251,7 +237,8 @@ func StartLocalBroker(bind string, users []config.LocalUser, port int, wsPort in
 	}
 
 	hook := &StoreHook{
-		store:           store,
+		main:            &outlet{name: "Haupt-Upstream", store: store, stored: metrics.IncStored},
+		networks:        networks,
 		filter:          filter,
 		dedupInterval:   dedupInterval,
 		dedupIgnoreKeys: dedupIgnoreKeys,
@@ -259,6 +246,10 @@ func StartLocalBroker(bind string, users []config.LocalUser, port int, wsPort in
 		routes:          routes,
 	}
 	
+	for _, rt := range routes {
+		hook.outlets = append(hook.outlets, &outlet{name: "Route " + rt.Name, store: rt.Store})
+	}
+
 	// Hook für die BadgerDB-Pufferung registrieren
 	_ = server.AddHook(hook, nil)
 

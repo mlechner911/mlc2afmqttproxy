@@ -13,7 +13,7 @@ const STATUS = {
 const ORDER = { silent: 0, unknown: 1, ok: 2, offline: 3 };
 const OFFLINE_KEY = 'devices.showOffline';
 
-let open = null; // Name des aufgeklappten Geräts
+let open = null; // Schlüssel des aufgeklappten Geräts
 let ctx = null;
 let showOffline = (() => { try { return localStorage.getItem(OFFLINE_KEY) === '1'; } catch { return false; } })();
 
@@ -67,11 +67,16 @@ function offlineGroup(offline, periodKey) {
     return [head, ...(showOffline ? offline.flatMap((d) => row(d, periodKey)) : [])];
 }
 
+// keyOf: Schlüssel im Verlauf; gleiche Namen in zwei Netzen sind zwei Geräte.
+const keyOf = (d) => d.key || d.name;
+
 function row(d, periodKey) {
+    const network = d.network_name || d.network;
     const [label, cls] = STATUS[d.status] || STATUS.unknown;
     const age = d.last_seen ? (Date.now() - Date.parse(d.last_seen)) / 1000 : null;
     const tr = el('tr', { class: 'table-row cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40', title: d.ieee || '' },
-        el('td', { class: 'py-1.5 pr-4 font-medium' }, d.name),
+        el('td', { class: 'py-1.5 pr-4 font-medium' }, d.name,
+            network ? el('div', { class: 'text-xs text-slate-500 dark:text-slate-400' }, `Network ${network}`) : ''),
         el('td', { class: 'py-1.5 pr-4 text-slate-500 dark:text-slate-400' }, [d.vendor, d.model].filter(Boolean).join(' ') || '–'),
         el('td', { class: 'py-1.5 pr-4' }, el('span', { class: `pill ${cls}` }, label)),
         el('td', { class: 'py-1.5 pr-4 text-right tabular-nums' }, fmtNum(d.messages[periodKey])),
@@ -80,14 +85,14 @@ function row(d, periodKey) {
         el('td', { class: 'py-1.5 pr-4 text-right tabular-nums' }, d.battery != null ? `${d.battery} %` : '–'),
         el('td', { class: 'py-1.5 text-right tabular-nums' }, d.linkquality ?? '–'));
     const chart = el('div', {});
-    const detail = el('tr', { class: open === d.name ? '' : 'hidden' }, el('td', { colspan: 8, class: 'pb-3' }, [
+    const detail = el('tr', { class: open === keyOf(d) ? '' : 'hidden' }, el('td', { colspan: 8, class: 'pb-3' }, [
         rhythm(d.own_rhythm ? 'All messages' : 'Rhythm', d.rhythm), rhythm('Without button presses', d.own_rhythm), chart]));
     tr.addEventListener('click', () => {
-        open = open === d.name ? null : d.name;
+        open = open === keyOf(d) ? null : keyOf(d);
         document.querySelectorAll('#devices tbody tr.detail-open').forEach((x) => x.classList.add('hidden'));
-        if (open) { detail.classList.remove('hidden'); detail.classList.add('detail-open'); showHistory(d.name, chart); }
+        if (open) { detail.classList.remove('hidden'); detail.classList.add('detail-open'); showHistory(d, chart); }
     });
-    if (open === d.name) { detail.classList.add('detail-open'); queueMicrotask(() => showHistory(d.name, chart)); }
+    if (open === keyOf(d)) { detail.classList.add('detail-open'); queueMicrotask(() => showHistory(d, chart)); }
     return [tr, detail];
 }
 
@@ -112,9 +117,9 @@ function rhythm(label, r) {
 }
 
 // showHistory: Tag und Woche stundenweise, Monat und Jahr tageweise.
-async function showHistory(name, cell) {
+async function showHistory(d, cell) {
     const { range, from, to } = ctx;
-    const q = new URLSearchParams({ name });
+    const q = new URLSearchParams({ name: keyOf(d) });
     const hourly = range.days <= 7;
     if (hourly) q.set('from', new Date(from).toISOString()); else q.set('days', range.days);
     cell.replaceChildren(el('p', { class: 'text-xs text-slate-400' }, 'Loading…'));
@@ -122,7 +127,7 @@ async function showHistory(name, cell) {
         const h = await getJSON(`${API}/devices/history?${q}`);
         const box = el('div', { class: 'rounded-lg bg-slate-50 p-2 dark:bg-slate-950/50' });
         cell.replaceChildren(el('p', { class: 'mb-1 text-xs text-slate-500 dark:text-slate-400' },
-            `Messages per ${hourly ? 'hour' : 'day'} — ${name}`), box);
+            `Messages per ${hourly ? 'hour' : 'day'} — ${d.name}`), box);
         deviceChart(box, { points: h.points, from, to, slotMs: hourly ? 3600e3 : 86400e3 });
     } catch (err) {
         cell.replaceChildren(el('p', { class: 'text-xs text-rose-600' }, String(err.message || err)));

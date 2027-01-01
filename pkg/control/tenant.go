@@ -1,6 +1,7 @@
 package control
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -24,7 +25,8 @@ const DefaultSubscribe = "cmd/zb/#"
 
 // TenantOpts beschreibt einen Mandanten: Haupt-Upstream oder eine Route.
 type TenantOpts struct {
-	Name, Subscribe, Base                string
+	Name, Subscribe                      string
+	Base                                 string // Basis-Topic, wenn Lookup keines nennt
 	Server, ClientID, Username, Password string
 	Allow                                string              // operate (leer) | writable | list
 	Extra                                map[string][]string // Felder je Gerät aus der Liste
@@ -128,8 +130,9 @@ func (t *Tenant) forward(ctx context.Context, req Request, dev devices.Device) s
 		return ReasonNoZigbee
 	}
 	payload, _ := json.Marshal(req.Fields)
-	done, cancel := t.o.Waiters.Add(dev.Name, req.Fields)
-	if err := t.o.Zigbee.Publish(ctx, t.o.Base+"/"+dev.Name+"/set", payload); err != nil {
+	topic := cmp.Or(dev.Base, t.o.Base) + "/" + dev.Name
+	done, cancel := t.o.Waiters.Add(topic, req.Fields)
+	if err := t.o.Zigbee.Publish(ctx, topic+"/set", payload); err != nil {
 		cancel()
 		log.Printf("[control %s] an zigbee2mqtt fehlgeschlagen: %v", t.o.Name, err)
 		return ReasonNoZigbee

@@ -77,7 +77,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Gerätename (friendly_name)",
+                        "description": "key des Geräts, sonst sein Name (friendly_name)",
                         "name": "name",
                         "in": "query",
                         "required": true
@@ -708,6 +708,10 @@ const docTemplate = `{
                     "type": "string",
                     "example": "0x00158d0000000001"
                 },
+                "key": {
+                    "description": "Key: Schlüssel im Verlauf (/devices/history?name=), falls er nicht der Name ist.",
+                    "type": "string"
+                },
                 "known": {
                     "description": "Known: in bridge/devices aufgeführt (sonst nur aus einem Topic erschlossen).",
                     "type": "boolean"
@@ -727,6 +731,15 @@ const docTemplate = `{
                 "name": {
                     "type": "string",
                     "example": "Wohnzimmer Temperatur"
+                },
+                "network": {
+                    "description": "Network und NetworkName: Kennung und Name des Zigbee-Netzes, wenn eingetragen.",
+                    "type": "string",
+                    "example": "k7f3q2"
+                },
+                "network_name": {
+                    "type": "string",
+                    "example": "Halle"
                 },
                 "own_rhythm": {
                     "description": "OwnRhythm: dasselbe ohne Tastendrücke, nur bei Geräten, die welche senden. Dass niemand\ndrückt, ist kein Ausfall; bleiben auch die Meldungen von selbst aus, stimmt etwas nicht.",

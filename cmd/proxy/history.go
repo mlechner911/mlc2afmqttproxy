@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log"
 	"path/filepath"
 	"time"
@@ -29,19 +28,19 @@ func openHistory(cfg *config.Config) *history.Store {
 
 // openDevices legt die Gerätestatistik an und lädt den gespeicherten Stand; sie wird mit dem
 // Verlauf jede Minute gesichert. An den Broker hängt sie main (zusammen mit dem Rückweg).
-func openDevices(cfg *config.Config, h *history.Store) *devices.Tracker {
-	t := devices.New(cfg.MQTT.ZigbeeBaseTopic)
-	path := filepath.Join(cfg.Storage.Path, "history", "devices.json")
-	if err := t.Load(path); err != nil {
-		log.Printf("[devices] %v", err)
+func openDevices(cfg *config.Config, h *history.Store) *devices.Networks {
+	nets := make([]devices.Network, 0, len(cfg.Networks()))
+	for _, n := range cfg.Networks() {
+		nets = append(nets, devices.Network{Base: n.BaseTopic, ID: n.ID, Name: n.Name})
 	}
-	rhythms := filepath.Join(cfg.Storage.Path, "history", "rhythms.json")
-	if err := t.LoadRhythms(rhythms, time.Now()); err != nil {
+	t := devices.NewNetworks(nets...)
+	dir := filepath.Join(cfg.Storage.Path, "history")
+	if err := t.Load(dir, time.Now()); err != nil {
 		log.Printf("[devices] %v", err)
 	}
 	if h != nil {
 		h.OnFlush = func() {
-			if err := errors.Join(t.Save(path), t.SaveRhythms(rhythms, time.Now())); err != nil {
+			if err := t.Save(dir, time.Now()); err != nil {
 				log.Printf("[devices] Sichern fehlgeschlagen: %v", err)
 			}
 		}
@@ -74,7 +73,7 @@ func forwardState(fwd forwarder.Forwarder, w *worker.Worker, paused func() bool)
 }
 
 // sampler liefert die Messung für den Verlauf: Zähler seit dem Start, Pufferstand, Zustand.
-func sampler(db *storage.Store, fwd forwarder.Forwarder, w *worker.Worker, dev *devices.Tracker, paused *func() bool) func() history.Sample {
+func sampler(db *storage.Store, fwd forwarder.Forwarder, w *worker.Worker, dev *devices.Networks, paused *func() bool) func() history.Sample {
 	return func() history.Sample {
 		st := metrics.GetStats()
 		n, _ := db.GetSize()

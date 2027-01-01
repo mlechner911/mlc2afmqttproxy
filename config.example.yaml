@@ -55,6 +55,13 @@ mqtt:
     - elapsed
   # Basis-Topic von zigbee2mqtt (z2m: mqtt.base_topic) für die Gerätestatistik.
   # zigbee_base_topic: "zigbee2mqtt"
+  # Mehrere Zigbee-Netze (je Funkmodul ein zigbee2mqtt mit eigenem base_topic) — statt
+  # zigbee_base_topic, nur mit mode: mqtt und ohne topic_rewrite. Am Upstream wird aus
+  # <base_topic>/… dann zigbee2mqtt@<id>/…. Die id (4–16 Zeichen, a-z und 0-9) einmal zufällig
+  # wählen und nie ändern. filter unten gilt für die lokalen Topics: jedes Netz dort eintragen.
+  # zigbee_networks:
+  #   - { base_topic: "zigbee2mqtt", id: "k7f3q2", name: "Halle" }
+  #   - { base_topic: "zigbee2mqtt-2", id: "m4x9a1", name: "Büro" }
   # Optional: Themen (Topics) filtern (spart Platz & Bandbreite, im Dashboard trotzdem sichtbar).
   filter:
     allowed_prefixes:
@@ -100,6 +107,9 @@ monitor:
   # Gerätename im Heartbeat (muss mit "svc-" beginnen). Daraus folgt das Steuer-Topic
   # cmd/svc/edgeproxy (ohne "svc-").
   device: "svc-edgeproxy"
+  # Nach einer Umbenennung der frühere Name; er geht als meta.svc_formerly mit, damit das Backend
+  # den Verlauf zuordnen kann. Mehrere Proxys an einem Backend brauchen verschiedene Namen.
+  # former_device: "svc-edgeproxy"
   # Optionaler Zwischenzweig im Steuer-Topic: gesetzt → cmd/svc/<wert>/edgeproxy. Für Broker,
   # die jedem Zugang nur einen eigenen Zweig erlauben. Leer → cmd/svc/edgeproxy.
   customer_number: ""

@@ -2,17 +2,14 @@ package control
 
 import (
 	"encoding/json"
-	"strings"
 	"sync"
 )
 
 // Waiters warten auf die Zustandsmeldung eines Geräts nach einem Befehl. Gefüttert werden sie mit
 // jeder Meldung <base>/<gerät> — vom eigenen Broker (Direktbetrieb) oder vom z2m-Broker.
 type Waiters struct {
-	prefix string // "<base>/"
-
-	mu   sync.Mutex
-	byID map[string][]*waiter // friendly_name → offene Wartende
+	mu      sync.Mutex
+	byTopic map[string][]*waiter // <base>/<gerät> → offene Wartende
 }
 
 type waiter struct {
@@ -22,30 +19,30 @@ type waiter struct {
 	fired bool
 }
 
-// NewWaiters legt die Warteliste für das z2m-Basis-Topic an.
-func NewWaiters(base string) *Waiters {
-	return &Waiters{prefix: strings.TrimSuffix(base, "/") + "/", byID: map[string][]*waiter{}}
+// NewWaiters legt die Warteliste an.
+func NewWaiters() *Waiters {
+	return &Waiters{byTopic: map[string][]*waiter{}}
 }
 
-// Add meldet einen Wartenden für das Gerät name an. done liefert den Zustand, sobald eine
-// Meldung die gewünschten Felder trägt; cancel räumt ab (Timeout) und liefert den letzten Zustand.
-func (w *Waiters) Add(name string, want map[string]any) (done <-chan map[string]any, cancel func() map[string]any) {
+// Add meldet einen Wartenden für das Gerät mit dem Topic topic (<base>/<gerät>) an. done liefert den
+// Zustand, sobald eine Meldung die gewünschten Felder trägt; cancel räumt ab (Timeout) und liefert den letzten Zustand.
+func (w *Waiters) Add(topic string, want map[string]any) (done <-chan map[string]any, cancel func() map[string]any) {
 	wt := &waiter{want: want, done: make(chan map[string]any, 1)}
 	w.mu.Lock()
-	w.byID[name] = append(w.byID[name], wt)
+	w.byTopic[topic] = append(w.byTopic[topic], wt)
 	w.mu.Unlock()
 	return wt.done, func() map[string]any {
 		w.mu.Lock()
 		defer w.mu.Unlock()
-		list := w.byID[name]
+		list := w.byTopic[topic]
 		for i, x := range list {
 			if x == wt {
-				w.byID[name] = append(list[:i], list[i+1:]...)
+				w.byTopic[topic] = append(list[:i], list[i+1:]...)
 				break
 			}
 		}
-		if len(w.byID[name]) == 0 {
-			delete(w.byID, name)
+		if len(w.byTopic[topic]) == 0 {
+			delete(w.byTopic, topic)
 		}
 		return wt.last
 	}
@@ -53,12 +50,8 @@ func (w *Waiters) Add(name string, want map[string]any) (done <-chan map[string]
 
 // Observe verarbeitet eine Meldung vom Broker (Signatur wie broker.Observer, ohne Zeit).
 func (w *Waiters) Observe(topic string, payload []byte) {
-	name, ok := strings.CutPrefix(topic, w.prefix)
-	if !ok {
-		return
-	}
 	w.mu.Lock()
-	list := w.byID[name]
+	list := w.byTopic[topic]
 	w.mu.Unlock()
 	if len(list) == 0 {
 		return
@@ -69,7 +62,7 @@ func (w *Waiters) Observe(topic string, payload []byte) {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	for _, wt := range w.byID[name] {
+	for _, wt := range w.byTopic[topic] {
 		wt.last = state
 		if !wt.fired && Matches(wt.want, state) {
 			wt.fired = true

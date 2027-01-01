@@ -4,6 +4,10 @@ One line per change. Background, measurements and ticket references: release not
 
 ## [Unreleased]
 
+### Added
+- Several Zigbee networks on one proxy (`mqtt.zigbee_networks`): each network has a fixed id and is sent as `zigbee2mqtt@<id>/…`, its device list before its values. The heartbeat carries the state per network (`meta.networks`), commands go to the network that reaches the device, the device page shows the network. Without the setting nothing changes. MQTT targets only.
+- Heartbeat: `monitor.former_device` names the former device name after a rename (`meta.svc_formerly`).
+
 ### Fixed
 - MQTT 5 upstream: brokers that acknowledge with a success code other than 0x00 or 0x10 (e.g. 0x01) got the same message again and again and nothing after it. Every code below 0x80 now counts as delivered.
 

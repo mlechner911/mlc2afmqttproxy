@@ -20,7 +20,11 @@ import (
 // Die Schlüssel heißen so, wie mlcmonit sie angemeldet hat (svc_…, Migration 00292 dort);
 // einen unbekannten Schlüssel verwirft der Ingest still. Ein Alter fehlt, solange es das
 // Ereignis seit dem Start noch nicht gab (statt -1, das als Wert missverstanden würde).
-func heartbeatReadings(db *storage.Store, fwd forwarder.Forwarder, w *worker.Worker, local *mqtt.Server) func() map[string]float64 {
+func heartbeatReadings(cfg *config.Config, db *storage.Store, fwd forwarder.Forwarder, w *worker.Worker, local *mqtt.Server) func() map[string]float64 {
+	var bases []string // leer = alle gesehenen Bridges
+	if cfg.NetworksConfigured() {
+		bases = zigbeeBases(cfg)
+	}
 	return func() map[string]float64 {
 		st := metrics.GetStats()
 		pending, _ := db.GetSize()
@@ -41,7 +45,7 @@ func heartbeatReadings(db *storage.Store, fwd forwarder.Forwarder, w *worker.Wor
 		}
 		// Zustand der zigbee2mqtt-Bridge (bridge/state). Fehlt, solange keine Zustandsmeldung
 		// kam — ein Standort ohne zigbee2mqtt meldet so keinen Ausfall (T-AFMQ-20261202-02).
-		if online, known, at := broker.BridgeState(); known {
+		if online, known, at := broker.BridgeState(bases...); known {
 			out["svc_bridge_online"] = boolValue(online)
 			out["svc_bridge_state_age_s"] = ageSeconds(at)
 		}

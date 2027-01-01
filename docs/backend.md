@@ -65,6 +65,16 @@ Standort ist kein Port zu öffnen.
 Teil der Geräte zusätzlich an ein anderes Ziel, mit eigenem Zugang, eigenem Puffer und eigenem
 Geräte-Filter — etwa alle Geräte ins eigene System, eine Auswahl an einen Kunden oder Partner.
 
+**Mehrere Zigbee-Netze:** Jedes Funkmodul hat sein eigenes zigbee2mqtt mit eigenem Basis-Topic. Mit
+`mqtt.zigbee_networks` bekommt jedes Netz eine feste Kennung, und der Proxy sendet
+`zigbee2mqtt@<id>/<gerät>` statt `<base_topic>/<gerät>`. So bleiben gleiche Gerätenamen in zwei
+Netzen getrennt.
+
+- Nach jedem Start kommt je Netz zuerst die Geräteliste (`zigbee2mqtt@<id>/bridge/devices`), dann
+  die Werte. Fehlt sie nach zwei Minuten, gehen die Werte ohne sie weiter.
+- Ein Netz, das in `mqtt.filter.allowed_prefixes` fehlt, bleibt auf dem Gerät.
+- `mode: http` überträgt das Netz nicht; mit mehreren Netzen startet der Proxy dann nicht.
+
 ## 2 · Heartbeat
 
 Alle `monitor.interval_s` Sekunden (Vorgabe 30) ein `POST` an `monitor.ingest_url` (Vorgabe:
@@ -84,9 +94,19 @@ Alle `monitor.interval_s` Sekunden (Vorgabe 30) ein `POST` an `monitor.ingest_ur
 | `svc_uptime_s` | Laufzeit seit dem Start |
 | `svc_buffer_pending`, `svc_buffer_mb` | Nachrichten bzw. MB im Puffer |
 | `svc_upstream_connected`, `svc_zigbee_connected` | 1/0 — Upstream erreichbar, ein lokaler Client ist verbunden |
-| `svc_bridge_online`, `svc_bridge_state_age_s` | 1/0 — was zigbee2mqtt zuletzt auf `<base>/bridge/state` gemeldet hat (`online`, oder `offline` als letzter Wille), und die Sekunden seit dieser Meldung. Fehlen, bis ein Zustand gesehen wurde — ein Standort ohne zigbee2mqtt meldet nichts. Bei mehreren Bridges: 0, sobald eine offline ist |
+| `svc_bridge_online`, `svc_bridge_state_age_s` | 1/0 — was zigbee2mqtt zuletzt auf `<base>/bridge/state` gemeldet hat (`online`, oder `offline` als letzter Wille), und die Sekunden seit dieser Meldung. Fehlen, bis ein Zustand gesehen wurde — ein Standort ohne zigbee2mqtt meldet nichts. Bei mehreren Bridges: 0, sobald eine offline ist; welche, steht in `meta.networks` |
 | `svc_last_forward_age_s`, `svc_last_receive_age_s` | Sekunden seit der letzten Weiterleitung bzw. dem letzten Empfang (fehlen bis zum ersten Mal) |
 | `svc_forward_failed_total`, `svc_dropped_full_total`, `svc_dead_lettered_total` | Fehlversuche, wegen vollem Puffer verworfen, endgültig abgelehnt |
+
+Nach einer Umbenennung nennt `meta.svc_formerly` den früheren Namen (`monitor.former_device`).
+
+Mit `mqtt.zigbee_networks` steht in `meta` zusätzlich der Zustand je Netz. `online` und `state_age_s`
+fehlen, solange zigbee2mqtt dieses Netzes noch nichts gemeldet hat:
+
+```json
+"networks": [{"id": "k7f3q2", "name": "Halle", "online": true, "state_age_s": 42},
+             {"id": "m4x9a1", "name": "Büro"}]
+```
 
 Ein Proxy kann „läuft" melden und trotzdem nichts weiterleiten — die Werte zeigen es.
 **Typische Auswertung:** Alarm, wenn der Heartbeat länger als 2–3 Intervalle ausbleibt, wenn
@@ -132,7 +152,8 @@ Backend ──cmd/zb/<…>/<ieee>/set──▶ Proxy ──zigbee2mqtt/<gerät>/
 3. Er prüft: Gerät erlaubt (Route: nur ihre `devices`), Feld erlaubt (`control.allow`, Vorgabe:
    Bedienfelder), laut zigbee2mqtt setzbar, Gerät online, höchstens `control.per_minute` Befehle.
 4. Er übersetzt die IEEE-Adresse in den Namen bei zigbee2mqtt und schickt die Felder an
-   `zigbee2mqtt/<gerät>/set`.
+   `zigbee2mqtt/<gerät>/set`. Bei mehreren Netzen sucht er das Gerät in allen; steht es in zwei,
+   zählt das Netz, in dem es erreichbar ist und zuletzt gehört wurde. Die Quittung kommt einmal.
 5. Die Quittung geht auf dasselbe Topic mit `/ack`:
    - `{"id":"a1b2","result":"ok","state":{"state":"ON"}}` — erst, wenn das Gerät den Zustand meldet,
    - `timeout` — keine passende Meldung binnen `control.timeout_s` (10 s), mit dem letzten Zustand,

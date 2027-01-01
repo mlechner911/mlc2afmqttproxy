@@ -78,6 +78,11 @@ mqtt:
     - linkquality
   # Basis-Topic von zigbee2mqtt (z2m: mqtt.base_topic) für die Gerätestatistik (Standard: "zigbee2mqtt")
   # zigbee_base_topic: "zigbee2mqtt"
+  # Mehrere Zigbee-Netze an einem Proxy, statt zigbee_base_topic (Erklärung: backend.md, Abschnitt 1).
+  # Nicht zusammen mit topic_rewrite. Ohne id bleiben die Topics unverändert (nur beim ersten Netz).
+  # zigbee_networks:
+  #   - { base_topic: "zigbee2mqtt", id: "k7f3q2", name: "Halle" }
+  #   - { base_topic: "zigbee2mqtt-2", id: "m4x9a1", name: "Büro" }
   
   # Optionale Rewrite-Policy für das Base-Topic (z.B. umleiten auf einen Namespace)
   topic_rewrite:
@@ -127,7 +132,7 @@ routes:
       allowed_prefixes: ["zigbee2mqtt/"]
     devices:                        # nur diese Geräte (friendly_name wie im Topic, oder IEEE)
       - "0x00158d0000000001"
-    base_topic: "zigbee2mqtt"       # Standard
+    base_topic: "zigbee2mqtt"       # Standard; mit zigbee_networks: nur dieses Netz, ohne Angabe alle
     # control_allow: operate        # Rückweg dieser Route, wie control.allow; schaltet nur ihre devices
     # control:                      # Felder je Gerät (bei list: die einzige Freigabe)
     #   "0x00158d0000000001": [child_lock]

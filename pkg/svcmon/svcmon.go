@@ -39,6 +39,7 @@ const (
 // Options bündelt die Laufzeit-Parameter des Reporters.
 type Options struct {
 	Device         string        // Gerätename im Monitor, z. B. "svc-edgeproxy"
+	FormerDevice   string        // früherer Gerätename (meta.svc_formerly); leer = nie umbenannt
 	ClientID       string        // Client-ID der Steuer-Verbindung (je Box eindeutig); leer = Device + "-ctl"
 	IngestURL      string        // HTTP-Ingest-Endpunkt (Heartbeat). Leer ⇒ Heartbeat aus.
 	Token          string        // X-Ingest-Token. Leer ⇒ Heartbeat aus.
@@ -54,10 +55,22 @@ type Options struct {
 	Version  string // Proxy-Version (Log und Heartbeat-Feld meta.svc_version)
 	// Readings liefert zusätzliche Zahlen für den Heartbeat (Puffer, Verbindungen, Zähler);
 	// nil = nur service_up/service_state/svc_uptime_s. Muss schnell sein und darf nicht blockieren.
-	Readings  func() map[string]float64
+	Readings func() map[string]float64
+	// Networks liefert den Zustand der eingetragenen Zigbee-Netze (meta.networks); nil = keine.
+	Networks  func() []NetworkState
 	MaxPause  time.Duration // Höchstdauer von „pause"/„drain" (Default 60 min), danach läuft der Versand wieder
 	OnStop    func()        // „stop"  → Proxy geordnet beenden
 	OnRestart func()        // „restart" → Proxy beenden (Supervisor startet neu)
+}
+
+// NetworkState ist der Zustand eines Zigbee-Netzes im Heartbeat.
+type NetworkState struct {
+	ID   string `json:"id"`
+	Name string `json:"name,omitempty"`
+	// Online: was zigbee2mqtt zuletzt gemeldet hat; StateAgeS: vor wie vielen Sekunden. Beide
+	// fehlen, solange es seit dem Start nichts gemeldet hat.
+	Online    *bool  `json:"online,omitempty"`
+	StateAgeS *int64 `json:"state_age_s,omitempty"`
 }
 
 // Reporter hält Heartbeat- und Steuer-Verbindung.
@@ -170,10 +183,16 @@ const Product = "mlc2afmqttproxy"
 
 // meta: Version und Produkt, wie mlcmonit sie liest (svc_version, svc_product). Ohne Version
 // nur das Produkt.
-func (r *Reporter) meta() map[string]string {
-	m := map[string]string{"svc_product": Product}
+func (r *Reporter) meta() map[string]any {
+	m := map[string]any{"svc_product": Product}
 	if r.o.Version != "" {
 		m["svc_version"] = r.o.Version
+	}
+	if r.o.FormerDevice != "" {
+		m["svc_formerly"] = r.o.FormerDevice
+	}
+	if r.o.Networks != nil {
+		m["networks"] = r.o.Networks()
 	}
 	return m
 }

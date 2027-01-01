@@ -25,7 +25,7 @@ func TestTenantAckOnCommandTopic(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	w := NewWaiters("zigbee2mqtt")
+	w := NewWaiters()
 	j := NewJournal()
 	zb := FuncZigbee{
 		ReadyFn: func() bool { return true },

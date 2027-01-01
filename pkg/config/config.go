@@ -94,7 +94,8 @@ type RouteConf struct {
 	// <base>/<gerät>[/…] und ein auf diese Geräte GEKÜRZTES <base>/bridge/devices hinaus —
 	// sonst würde das Ziel alle Geräte des Standorts anlegen. Leer = alle (nach Filter).
 	Devices []string `yaml:"devices,omitempty"`
-	// BaseTopic von Zigbee2MQTT (Default "zigbee2mqtt").
+	// BaseTopic von Zigbee2MQTT (Default "zigbee2mqtt"). Mit mqtt.zigbee_networks: nur dieses Netz;
+	// leer = alle Netze.
 	BaseTopic string `yaml:"base_topic"`
 	// CustomerNumber wird nicht mehr gebraucht (seit 1.5 abonniert der Rückweg control_subscribe);
 	// ein vorhandener Wert ist erlaubt und bleibt ungenutzt.
@@ -121,6 +122,9 @@ type MonitorConf struct {
 	Control *bool `yaml:"control"`
 	// Device ist der Gerätename im Monitor (Default "svc-edgeproxy", muss mit svc- beginnen).
 	Device string `yaml:"device"`
+	// FormerDevice ist der frühere Gerätename nach einer Umbenennung (meta.svc_formerly): Der
+	// Monitor kann Verlauf und Ereignisse dem neuen Namen zuordnen. Leer = nie umbenannt.
+	FormerDevice string `yaml:"former_device,omitempty"`
 	// CustomerNumber ist die Kundennummer des Mandanten im Monitor (z. B. "4111"). Gesetzt →
 	// Fernsteuerung auf cmd/svc/<kundennr>/<device ohne svc->; leer → cmd/svc/<…> (nur
 	// Eigenbetrieb). Seit 12.11.2026 liest eine Box eines Kunden-Mandanten am Monitor nur noch
@@ -203,6 +207,9 @@ type MQTTConf struct {
 	// ZigbeeBaseTopic ist das Basis-Topic von zigbee2mqtt (z2m: mqtt.base_topic) für die
 	// Gerätestatistik. Leer = "zigbee2mqtt".
 	ZigbeeBaseTopic string `yaml:"zigbee_base_topic,omitempty"`
+	// ZigbeeNetworks sind die Zigbee-Netze an diesem Proxy, wenn es mehrere sind oder das eine eine
+	// Kennung trägt (statt ZigbeeBaseTopic). Leer = ein Netz ohne Kennung.
+	ZigbeeNetworks []NetworkConf `yaml:"zigbee_networks,omitempty"`
 	// Downstream ermöglicht den Empfang von Nachrichten vom Upstream-Broker
 	// und das Forwarden derselben an lokale MQTT-Clients (z.B. Aktor-Steuerung).
 	Downstream          *DownstreamConf      `yaml:"downstream_config,omitempty"`
@@ -319,8 +326,9 @@ func LoadConfig(path string) (*Config, error) {
 		if cfg.Routes[i].Mode == "" {
 			cfg.Routes[i].Mode = "mqtt"
 		}
-		if cfg.Routes[i].BaseTopic == "" {
-			cfg.Routes[i].BaseTopic = "zigbee2mqtt"
+		// Mit eingetragenen Netzen heißt leer: alle Netze.
+		if cfg.Routes[i].BaseTopic == "" && !cfg.NetworksConfigured() {
+			cfg.Routes[i].BaseTopic = defaultZigbeeBase
 		}
 	}
 	if cfg.Storage.Path == "" {
@@ -398,6 +406,9 @@ func LoadConfig(path string) (*Config, error) {
 		}
 	}
 
+	if err := validateNetworks(&cfg); err != nil {
+		return nil, err
+	}
 	if err := validateControl(&cfg); err != nil {
 		return nil, err
 	}

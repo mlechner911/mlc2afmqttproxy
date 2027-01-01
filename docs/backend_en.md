@@ -65,6 +65,16 @@ to be opened at the site.
 another target, with its own access, buffer and device filter — for example all devices into
 your own system and a selection to a customer or partner.
 
+**Several Zigbee networks:** every radio module has its own zigbee2mqtt with its own base topic.
+With `mqtt.zigbee_networks` each network gets a fixed id, and the proxy sends
+`zigbee2mqtt@<id>/<device>` instead of `<base_topic>/<device>`. Equal device names in two networks
+stay apart.
+
+- After every start the device list of a network (`zigbee2mqtt@<id>/bridge/devices`) comes first,
+  then its values. If it is missing after two minutes, the values go out without it.
+- A network missing in `mqtt.filter.allowed_prefixes` stays on the device.
+- `mode: http` does not carry the network; with several networks the proxy then refuses to start.
+
 ## 2 · Heartbeat
 
 Every `monitor.interval_s` seconds (default 30) a `POST` to `monitor.ingest_url` (default:
@@ -84,9 +94,19 @@ Every `monitor.interval_s` seconds (default 30) a `POST` to `monitor.ingest_url`
 | `svc_uptime_s` | uptime since start |
 | `svc_buffer_pending`, `svc_buffer_mb` | messages / MB in the buffer |
 | `svc_upstream_connected`, `svc_zigbee_connected` | 1/0 — upstream reachable, a local client is connected |
-| `svc_bridge_online`, `svc_bridge_state_age_s` | 1/0 — what zigbee2mqtt last reported on `<base>/bridge/state` (`online`, or `offline` as its last will), and the seconds since that report. Missing until a state has been seen, so a site without zigbee2mqtt reports nothing. With several bridges: 0 as soon as one is offline |
+| `svc_bridge_online`, `svc_bridge_state_age_s` | 1/0 — what zigbee2mqtt last reported on `<base>/bridge/state` (`online`, or `offline` as its last will), and the seconds since that report. Missing until a state has been seen, so a site without zigbee2mqtt reports nothing. With several bridges: 0 as soon as one is offline; `meta.networks` says which |
 | `svc_last_forward_age_s`, `svc_last_receive_age_s` | seconds since the last forward / receive (missing until the first one) |
 | `svc_forward_failed_total`, `svc_dropped_full_total`, `svc_dead_lettered_total` | failed attempts, dropped because the buffer was full, permanently rejected |
+
+After a rename, `meta.svc_formerly` carries the former name (`monitor.former_device`).
+
+With `mqtt.zigbee_networks`, `meta` also carries the state of each network. `online` and `state_age_s`
+are missing until zigbee2mqtt of that network has reported:
+
+```json
+"networks": [{"id": "k7f3q2", "name": "Hall", "online": true, "state_age_s": 42},
+             {"id": "m4x9a1", "name": "Office"}]
+```
 
 A proxy can report "running" and still forward nothing — these values show it.
 **Typical alerts:** heartbeat missing for more than 2–3 intervals, `svc_buffer_pending` growing
@@ -132,7 +152,9 @@ Backend ──cmd/zb/<…>/<ieee>/set──▶ Proxy ──zigbee2mqtt/<device>/
    default: controls), settable according to zigbee2mqtt, device online, at most
    `control.per_minute` commands.
 4. It translates the IEEE address into the zigbee2mqtt name and sends the fields to
-   `zigbee2mqtt/<device>/set`.
+   `zigbee2mqtt/<device>/set`. With several networks it searches all of
+   them; if the device is in two, the one that reaches it and heard it last counts. There is one
+   acknowledgement.
 5. The acknowledgement goes to the same topic with `/ack`:
    - `{"id":"a1b2","result":"ok","state":{"state":"ON"}}` — only once the device reports the state,
    - `timeout` — no matching report within `control.timeout_s` (10 s), with the last state,

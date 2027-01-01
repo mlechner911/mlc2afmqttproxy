@@ -79,6 +79,12 @@ mqtt:
     - linkquality
   # zigbee2mqtt base topic (z2m: mqtt.base_topic) for the device statistics (default: "zigbee2mqtt")
   # zigbee_base_topic: "zigbee2mqtt"
+  # Several Zigbee networks on one proxy, instead of zigbee_base_topic (explained in backend_en.md,
+  # section 1). Not together with topic_rewrite. Without an id the topics stay as they are (first
+  # network only).
+  # zigbee_networks:
+  #   - { base_topic: "zigbee2mqtt", id: "k7f3q2", name: "Hall" }
+  #   - { base_topic: "zigbee2mqtt-2", id: "m4x9a1", name: "Office" }
   
   # Optional topic rewrite policy (e.g. redirect to a namespace)
   topic_rewrite:

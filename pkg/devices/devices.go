@@ -41,6 +41,13 @@ type Device struct {
 	// OwnRhythm: dasselbe ohne Tastendrücke, nur bei Geräten, die welche senden. Dass niemand
 	// drückt, ist kein Ausfall; bleiben auch die Meldungen von selbst aus, stimmt etwas nicht.
 	OwnRhythm *Rhythm `json:"own_rhythm,omitempty"`
+	// Network und NetworkName: Kennung und Name des Zigbee-Netzes, wenn eingetragen.
+	Network     string `json:"network,omitempty" example:"k7f3q2"`
+	NetworkName string `json:"network_name,omitempty" example:"Halle"`
+	// Key: Schlüssel im Verlauf (/devices/history?name=), falls er nicht der Name ist.
+	Key string `json:"key,omitempty"`
+	// Base: Basis-Topic des Netzes am lokalen Broker.
+	Base string `json:"-"`
 }
 
 // Tracker sammelt Gerätedaten aus den empfangenen Nachrichten. Sicher für parallele Aufrufe.

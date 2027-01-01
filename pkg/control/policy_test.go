@@ -186,8 +186,8 @@ func TestMatches(t *testing.T) {
 }
 
 func TestWaiters(t *testing.T) {
-	w := NewWaiters("zigbee2mqtt")
-	done, cancel := w.Add("Steckdose Flur", map[string]any{"state": "OFF"})
+	w := NewWaiters()
+	done, cancel := w.Add("zigbee2mqtt/Steckdose Flur", map[string]any{"state": "OFF"})
 	w.Observe("zigbee2mqtt/Steckdose Flur", []byte(`{"state":"ON","power":10}`)) // Echo des alten Zustands
 	select {
 	case <-done:
@@ -205,7 +205,7 @@ func TestWaiters(t *testing.T) {
 		t.Fatal("keine Bestätigung")
 	}
 	cancel()
-	_, cancel2 := w.Add("x", map[string]any{"state": "ON"})
+	_, cancel2 := w.Add("zigbee2mqtt/x", map[string]any{"state": "ON"})
 	w.Observe("zigbee2mqtt/x", []byte(`{"state":"OFF"}`))
 	if last := cancel2(); last["state"] != "OFF" {
 		t.Fatalf("Timeout soll den letzten Zustand liefern: %v", last)

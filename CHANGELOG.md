@@ -4,6 +4,8 @@ One line per change. Background, measurements and ticket references: release not
 
 ## [Unreleased]
 
+## [1.7.0] - 2027-01-01
+
 ### Added
 - Several Zigbee networks on one proxy (`mqtt.zigbee_networks`): each network has a fixed id and is sent as `zigbee2mqtt@<id>/…`, its device list before its values. The heartbeat carries the state per network (`meta.networks`), commands go to the network that reaches the device, the device page shows the network. Without the setting nothing changes. MQTT targets only.
 - Heartbeat: `monitor.former_device` names the former device name after a rename (`meta.svc_formerly`).

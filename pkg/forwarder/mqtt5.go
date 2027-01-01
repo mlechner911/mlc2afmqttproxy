@@ -322,7 +322,8 @@ func (f *MQTT5Forwarder) clientIDOr(def string) string {
 }
 
 // ClassifyPuback teilt das Ergebnis eines QoS-1-Publish ein (MQTT 5, PUBACK-Reason-Code):
-//   - 0x00 Erfolg, 0x10 „keine Abonnenten" — ebenfalls Erfolg: Der Broker hat angenommen.
+//   - unter 0x80 Erfolg: Der Broker hat angenommen (0x10 „keine Abonnenten"; manche Broker
+//     bestätigen mit 0x01, der QoS-Stufe).
 //   - 0x90 Topic ungültig, 0x95 Paket zu groß, 0x99 Nutzlastformat ungültig → endgültig
 //     (PermanentError): Diese Nachricht wird nie angenommen; der Worker legt sie ab (Dead-Letter).
 //   - alles andere ≥ 0x80 (u. a. 0x87 nicht autorisiert — auch bei übernommener Client-ID oder
@@ -333,12 +334,13 @@ func (f *MQTT5Forwarder) clientIDOr(def string) string {
 // während paho Codes ≥ 0x80 als Fehler meldet — die wurden endlos wiederholt
 // (Sicherheitsprüfung P3-07).
 func ClassifyPuback(code byte, err error) error {
-	switch code {
-	case 0x00, 0x10:
-		if err != nil && code == 0x00 {
-			return err // kein PUBACK erhalten (Verbindung, Zeitüberschreitung)
-		}
+	if code == 0x00 {
+		return err // nil, oder kein PUBACK erhalten (Verbindung, Zeitüberschreitung)
+	}
+	if code < 0x80 {
 		return nil
+	}
+	switch code {
 	case 0x90, 0x95, 0x99:
 		return &PermanentError{Err: fmt.Errorf("upstream lehnt die Nachricht endgültig ab (reason code 0x%02x)", code)}
 	}

@@ -19,6 +19,7 @@ func TestClassifyPuback(t *testing.T) {
 	}{
 		{0x00, nil, true, false},
 		{0x10, nil, true, false},
+		{0x01, nil, true, false},
 		{0x00, transportErr, false, false},
 		{0x87, errors.New("not authorized"), false, false},
 		{0x97, errors.New("quota"), false, false},

@@ -4,6 +4,9 @@ One line per change. Background, measurements and ticket references: release not
 
 ## [Unreleased]
 
+### Fixed
+- MQTT 5 upstream: brokers that acknowledge with a success code other than 0x00 or 0x10 (e.g. 0x01) got the same message again and again and nothing after it. Every code below 0x80 now counts as delivered.
+
 ## [1.6.1] - 2027-01-01
 
 ### Fixed

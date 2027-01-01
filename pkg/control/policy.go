@@ -164,6 +164,12 @@ func (p *Policy) Check(req Request, now time.Time) (devices.Device, string) {
 	if p.only != nil && !p.only[ieee] {
 		return devices.Device{}, ReasonNotAllowed
 	}
+	// Vor Liste und Feldern: Hängen mehrere Boxen am selben Zugang, soll die ohne das Gerät genau
+	// das melden. Der Upstream kann diese Antwort neben dem „ok“ der anderen Box übergehen.
+	dev, ok := p.lookup(req.IEEE)
+	if !ok {
+		return devices.Device{}, ReasonUnknown
+	}
 	if _, listed := p.extra[ieee]; p.mode == AllowList && !listed {
 		return devices.Device{}, ReasonNotAllowed
 	}
@@ -171,10 +177,6 @@ func (p *Policy) Check(req Request, now time.Time) (devices.Device, string) {
 		if !p.fieldAllowed(ieee, f) {
 			return devices.Device{}, reasonFieldPrefix + f
 		}
-	}
-	dev, ok := p.lookup(req.IEEE)
-	if !ok {
-		return devices.Device{}, ReasonUnknown
 	}
 	for _, f := range sortedKeys(req.Fields) {
 		if !contains(dev.Writable, f) {

@@ -91,6 +91,21 @@ func TestPolicyCheck(t *testing.T) {
 }
 
 // TestPolicyScope: Route nur mit ihren Geräten; Zusatzfreigabe für eine Einstellung.
+// Mehrere Boxen an einem Zugang bekommen dieselben Befehle: Die Box ohne das Gerät muss das als
+// Grund nennen, nicht ein verbotenes Feld — sonst widerspricht sie der Box, die den Befehl ausführt.
+func TestPolicyUnknownDeviceComesFirst(t *testing.T) {
+	r := Request{IEEE: "0xelsewhere", ID: "x", Fields: map[string]any{"alarm": true}}
+	for _, mode := range []string{AllowOperate, AllowWritable, AllowList} {
+		if _, reason := NewPolicy(mode, nil, nil, lookup, 0).Check(r, time.Now()); reason != ReasonUnknown {
+			t.Errorf("%s: %q, erwartet %q", mode, reason, ReasonUnknown)
+		}
+	}
+	// Eine Route erfährt nicht, ob es ein Gerät außerhalb ihrer Liste gibt.
+	if _, reason := NewPolicy("", nil, []string{plug.IEEE}, lookup, 0).Check(r, time.Now()); reason != ReasonNotAllowed {
+		t.Errorf("Route: %q, erwartet %q", reason, ReasonNotAllowed)
+	}
+}
+
 func TestPolicyScope(t *testing.T) {
 	p := NewPolicy(AllowOperate, map[string][]string{"0xA4C138EEAAB187E0": {"child_lock"}}, []string{"0xA4C138EEAAB187E0"}, lookup, 10)
 	now := time.Now()

@@ -6,6 +6,7 @@ One line per change. Background, measurements and ticket references: release not
 
 ### Fixed
 - Local broker: retained messages no longer disappear after 24 hours. A client connecting later (e.g. a dashboard or automation) got neither device list nor state of zigbee2mqtt until zigbee2mqtt was restarted.
+- Control: with several proxies on one account, a proxy without the device now answers `device unknown to zigbee2mqtt`, no longer `field not allowed` or `device not allowed`.
 
 ### Security
 - `SECURITY.md`: how to report a vulnerability.
